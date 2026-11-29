@@ -1,0 +1,3226 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#4338ca" />
+  <title>Demirbaş & Envanter Takip Sistemi</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-512.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    #reader video { border-radius: 0.75rem; object-fit: cover; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-20 md:pb-8">
+
+  <!-- Üst Menü -->
+  <header class="bg-indigo-700 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="bg-white/15 p-2 rounded-lg">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8h1v8H7V8zm3 0h1v8h-1V8zm3 0h2v8h-2V8zm4 0h1v8h-1V8z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold leading-tight">Demirbaş Takip</h1>
+          <p id="syncBadge" class="text-xs text-indigo-200">Yerel Depolama Aktif</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="openScannerModal()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shadow transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          Barkod Tara
+        </button>
+        <button onclick="openAssetModal()" class="bg-white text-indigo-700 hover:bg-indigo-50 px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shadow transition">
+          <span>+ Yeni Ekle</span>
+        </button>
+        <button onclick="exportCSV()" class="bg-indigo-600 hover:bg-indigo-500 border border-indigo-400/40 px-3 py-2 rounded-lg text-sm font-medium transition">
+          Excel
+        </button>
+        <button onclick="openSettingsModal()" class="bg-indigo-800 hover:bg-indigo-900 px-3 py-2 rounded-lg text-sm font-medium transition">
+          Ayarlar
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Hızlı Barkod Sorgulama / USB Okuyucu Barı -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+      <div class="flex flex-col md:flex-row gap-3 items-stretch md:items-center">
+        <div class="flex-1 relative">
+          <input id="quickBarcodeInput" type="text" placeholder="Barkod numarası yazıp Enter'a basın veya okuyucuyla okutun..."
+            class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm"
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); processQuickBarcode(); }">
+          <svg class="w-5 h-5 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+        </div>
+        <button onclick="processQuickBarcode()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition">
+          Sorgula / Ekle
+        </button>
+      </div>
+    </section>
+
+    <!-- Özet Kartları -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-slate-500 uppercase">Toplam Demirbaş</p>
+        <p id="statTotal" class="text-2xl font-bold text-slate-800 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-emerald-600 uppercase">Aktif / Sağlam</p>
+        <p id="statActive" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-amber-600 uppercase">Arızalı / Bakımda</p>
+        <p id="statIssue" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-indigo-600 uppercase">Toplam Değer</p>
+        <p id="statValue" class="text-2xl font-bold text-indigo-700 mt-1">0 ₺</p>
+      </div>
+    </section>
+
+    <!-- Arama ve Filtreleme -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <input id="searchInput" type="text" oninput="renderAssets()" placeholder="Ara (Barkod, ürün, zimmet, konum, seri no)..."
+          class="md:col-span-2 px-3.5 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+        <select id="categoryFilter" onchange="renderAssets()" class="px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+          <option value="">Tüm Kategoriler</option>
+          <option>Bilgisayar & BT</option>
+          <option>Ofis Mobilyası</option>
+          <option>Elektronik</option>
+          <option>Makine & Ekipman</option>
+          <option>Araç</option>
+          <option>Diğer</option>
+        </select>
+        <select id="statusFilter" onchange="renderAssets()" class="px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+          <option value="">Tüm Durumlar</option>
+          <option>Aktif</option>
+          <option>Arızalı</option>
+          <option>Bakımda</option>
+          <option>Hurda</option>
+        </select>
+      </div>
+
+      <!-- Masaüstü Tablo -->
+      <div class="hidden md:block overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase bg-slate-50">
+              <th class="py-3 px-3">Barkod</th>
+              <th class="py-3 px-3">Ürün / Demirbaş</th>
+              <th class="py-3 px-3">Kategori</th>
+              <th class="py-3 px-3">Zimmetli Kişi</th>
+              <th class="py-3 px-3">Konum</th>
+              <th class="py-3 px-3">Durum</th>
+              <th class="py-3 px-3 text-right">Fiyat</th>
+              <th class="py-3 px-3 text-right">İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="assetTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+        </table>
+      </div>
+
+      <!-- Mobil Kart Listesi -->
+      <div id="assetCardList" class="md:hidden space-y-3"></div>
+
+      <!-- Boş Durum -->
+      <div id="emptyState" class="hidden text-center py-12 text-slate-500">
+        <p class="text-base font-medium">Henüz kayıtlı demirbaş bulunamadı.</p>
+        <p class="text-sm mt-1">Barkod taratarak veya "Yeni Ekle" butonunu kullanarak ilk kaydı oluşturabilirsin.</p>
+        <button onclick="loadSampleData()" class="mt-4 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-md font-medium">
+          Test İçin Örnek Veri Yükle
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobil Alt Hızlı Tarama Butonu -->
+  <div class="md:hidden fixed bottom-4 right-4 z-30">
+    <button onclick="openScannerModal()" class="bg-emerald-500 hover:bg-emerald-600 text-white p-4 rounded-full shadow-xl flex items-center justify-center">
+      <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+    </button>
+  </div>
+
+  <!-- MODAL 1: Barkod Tarayıcı -->
+  <div id="scannerModal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-slate-800">Barkod / QR Tarat</h2>
+        <button onclick="closeScannerModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+      <div id="reader" class="w-full bg-slate-900 rounded-xl overflow-hidden min-h-[240px] flex items-center justify-center text-slate-400 text-sm">
+        Kamera başlatılıyor...
+      </div>
+      <p id="scannerError" class="hidden text-xs text-rose-600 bg-rose-50 p-2.5 rounded-lg"></p>
+      <div class="border-t pt-3 flex flex-col gap-2">
+        <label class="w-full cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-700 text-center py-2.5 px-4 rounded-lg text-sm font-medium transition">
+          Fotoğraftan / Galeriden Barkod Oku
+          <input type="file" accept="image/*" class="hidden" onchange="scanFromFile(event)">
+        </label>
+        <div id="file-scan-temp" class="hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Demirbaş Ekle / Düzenle -->
+  <div id="assetModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 my-8 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-3 mb-4">
+        <h2 id="assetModalTitle" class="text-lg font-bold text-slate-800">Yeni Demirbaş Ekle</h2>
+        <button onclick="closeAssetModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+      <form id="assetForm" onsubmit="saveAsset(event)" class="space-y-4">
+        <input type="hidden" id="editAssetId">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Barkod Numarası *</label>
+            <div class="flex gap-2">
+              <input id="fBarcode" required type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Örn: 8691234567890">
+              <button type="button" onclick="generateBarcode()" class="bg-slate-100 hover:bg-slate-200 px-2.5 rounded-lg text-xs font-medium text-slate-700 shrink-0">Üret</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Demirbaş / Ürün Adı *</label>
+            <input id="fName" required type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Örn: Dell Latitude 5540 Laptop">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
+            <select id="fCategory" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+              <option>Bilgisayar & BT</option>
+              <option>Ofis Mobilyası</option>
+              <option>Elektronik</option>
+              <option>Makine & Ekipman</option>
+              <option>Araç</option>
+              <option>Diğer</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Seri Numarası</label>
+            <input id="fSerial" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Opsiyonel">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Zimmetli Kişi / Departman</label>
+            <input id="fAssigned" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Örn: Ahmet Yılmaz">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Konum (Oda / Şube)</label>
+            <input id="fLocation" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Örn: 2. Kat">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Durum</label>
+            <select id="fStatus" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+              <option value="Aktif">Aktif</option>
+              <option value="Arızalı">Arızalı</option>
+              <option value="Bakımda">Bakımda</option>
+              <option value="Hurda">Hurda</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Alış Tarihi</label>
+            <input id="fDate" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Alış Fiyatı (₺)</label>
+            <input id="fPrice" type="number" step="0.01" min="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="0.00">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Notlar</label>
+            <textarea id="fNotes" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Garanti durumu, aksesuarlar vb."></textarea>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="closeAssetModal()" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100">İptal</button>
+          <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-lg text-sm font-semibold shadow">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Ayarlar -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h2 class="text-lg font-bold text-slate-800">Yedekleme, İkon & Bulut</h2>
+        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+
+      <div class="space-y-2">
+        <h3 class="text-sm font-semibold text-slate-700">APK İçin Uygulama İkonu</h3>
+        <p class="text-xs text-slate-500">PWABuilder ile APK oluşturmak için 512x512 ikon dosyasını indirip GitHub deposuna yükleyebilirsin.</p>
+        <button onclick="downloadAppIcon()" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 px-3.5 py-2 rounded-lg text-xs font-semibold">
+          512x512 Uygulama İkonu İndir (icon-512.png)
+        </button>
+      </div>
+
+      <div class="border-t pt-4 space-y-2">
+        <h3 class="text-sm font-semibold text-slate-700">Veri Yedekleme (JSON)</h3>
+        <div class="flex gap-2 flex-wrap">
+          <button onclick="exportJSON()" class="bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold">Yedeği İndir (.json)</button>
+          <label class="cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-800 px-3.5 py-2 rounded-lg text-xs font-semibold">
+            Yedekten Geri Yükle
+            <input type="file" accept=".json" class="hidden" onchange="importJSON(event)">
+          </label>
+          <button onclick="clearAllData()" class="bg-rose-50 hover:bg-rose-100 text-rose-600 px-3.5 py-2 rounded-lg text-xs font-semibold ml-auto">Tümünü Sil</button>
+        </div>
+      </div>
+
+      <div class="border-t pt-4 space-y-3">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-700">Bulut Senkronizasyonu (Opsiyonel - Supabase)</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Birden fazla cihazın aynı veriyi paylaşması için Supabase bilgilerini girebilirsin.</p>
+        </div>
+        <input id="sbUrl" type="text" placeholder="Supabase Project URL" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none">
+        <input id="sbKey" type="password" placeholder="Supabase Anon Public Key" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none">
+        <div class="flex gap-2">
+          <button onclick="saveCloudConfig()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-semibold">Bağlantıyı Kaydet</button>
+          <button onclick="syncFromCloud()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-xs font-semibold">Buluttan Çek</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg z-50"></div>
+
+  <script>
+    const STORAGE_KEY = "demirbas_envanter_v1";
+    const CLOUD_KEY = "demirbas_cloud_v1";
+    let assets = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let cloudConfig = JSON.parse(localStorage.getItem(CLOUD_KEY) || "null");
+    let html5QrCode = null;
+    let isScanning = false;
+
+    document.addEventListener("DOMContentLoaded", () => {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+      updateSyncBadge();
+      if (cloudConfig?.url && cloudConfig?.key) syncFromCloud(true);
+      renderAssets();
+    });
+
+    let scanBuffer = "";
+    let lastKeyTime = 0;
+    document.addEventListener("keydown", (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const now = Date.now();
+      if (now - lastKeyTime > 100) scanBuffer = "";
+      lastKeyTime = now;
+      if (e.key === "Enter" && scanBuffer.length >= 3) {
+        e.preventDefault();
+        const code = scanBuffer.trim();
+        scanBuffer = "";
+        handleBarcodeScanned(code);
+      } else if (e.key.length === 1) {
+        scanBuffer += e.key;
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 3000);
+    }
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine"; osc.frequency.value = 1000; gain.gain.value = 0.12;
+        osc.connect(gain); gain.connect(ctx.destination); osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 120);
+      } catch {}
+    }
+
+    function persistLocal() { localStorage.setItem(STORAGE_KEY, JSON.stringify(assets)); }
+
+    function processQuickBarcode() {
+      const input = document.getElementById("quickBarcodeInput");
+      const code = input.value.trim();
+      if (!code) return showToast("Lütfen bir barkod numarası girin.");
+      input.value = "";
+      handleBarcodeScanned(code);
+    }
+
+    function handleBarcodeScanned(code) {
+      playBeep();
+      const existing = assets.find(a => a.barcode.toLowerCase() === code.toLowerCase());
+      if (existing) {
+        showToast(`Demirbaş bulundu: ${existing.name}`);
+        openAssetModal(existing.id);
+      } else {
+        showToast(`Yeni barkod (${code}) - Kayıt formu açıldı`);
+        openAssetModal(null, code);
+      }
+    }
+
+    async function openScannerModal() {
+      document.getElementById("scannerModal").classList.remove("hidden");
+      const errEl = document.getElementById("scannerError");
+      errEl.classList.add("hidden");
+      try {
+        if (!html5QrCode) html5QrCode = new Html5Qrcode("reader");
+        isScanning = true;
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 250, height: 160 } },
+          async (decodedText) => {
+            await closeScannerModal();
+            handleBarcodeScanned(decodedText.trim());
+          },
+          () => {}
+        );
+      } catch {
+        isScanning = false;
+        errEl.textContent = "Kamera açılamadı. Kamera izni verin veya fotoğraftan okumayı kullanın.";
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    async function closeScannerModal() {
+      if (html5QrCode && isScanning) {
+        try { await html5QrCode.stop(); html5QrCode.clear(); } catch {}
+        isScanning = false;
+      }
+      document.getElementById("scannerModal").classList.add("hidden");
+    }
+
+    async function scanFromFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const fileScanner = new Html5Qrcode("file-scan-temp", false);
+        const result = await fileScanner.scanFile(file, false);
+        await closeScannerModal();
+        handleBarcodeScanned(result.trim());
+      } catch {
+        const errEl = document.getElementById("scannerError");
+        errEl.textContent = "Fotoğrafta barkod veya QR kod bulunamadı.";
+        errEl.classList.remove("hidden");
+      } finally { event.target.value = ""; }
+    }
+
+    function openAssetModal(id = null, prefillBarcode = "") {
+      document.getElementById("assetForm").reset();
+      document.getElementById("editAssetId").value = id || "";
+      if (id) {
+        const item = assets.find(a => a.id === id);
+        if (!item) return;
+        document.getElementById("assetModalTitle").textContent = "Demirbaş Kartını Düzenle";
+        document.getElementById("fBarcode").value = item.barcode;
+        document.getElementById("fName").value = item.name;
+        document.getElementById("fCategory").value = item.category;
+        document.getElementById("fSerial").value = item.serial || "";
+        document.getElementById("fAssigned").value = item.assigned || "";
+        document.getElementById("fLocation").value = item.location || "";
+        document.getElementById("fStatus").value = item.status;
+        document.getElementById("fDate").value = item.date || "";
+        document.getElementById("fPrice").value = item.price || "";
+        document.getElementById("fNotes").value = item.notes || "";
+      } else {
+        document.getElementById("assetModalTitle").textContent = "Yeni Demirbaş Ekle";
+        document.getElementById("fBarcode").value = prefillBarcode;
+        document.getElementById("fDate").value = new Date().toISOString().split("T")[0];
+      }
+      document.getElementById("assetModal").classList.remove("hidden");
+    }
+
+    function closeAssetModal() { document.getElementById("assetModal").classList.add("hidden"); }
+
+    function generateBarcode() {
+      const rand = Math.floor(100000 + Math.random() * 900000);
+      document.getElementById("fBarcode").value = `DMB-${new Date().getFullYear()}-${rand}`;
+    }
+
+    async function saveAsset(e) {
+      e.preventDefault();
+      const id = document.getElementById("editAssetId").value;
+      const barcode = document.getElementById("fBarcode").value.trim();
+      if (assets.find(a => a.barcode.toLowerCase() === barcode.toLowerCase() && a.id !== id)) {
+        return alert("Bu barkod numarası zaten kayıtlı!");
+      }
+      const record = {
+        id: id || crypto.randomUUID(), barcode,
+        name: document.getElementById("fName").value.trim(),
+        category: document.getElementById("fCategory").value,
+        serial: document.getElementById("fSerial").value.trim(),
+        assigned: document.getElementById("fAssigned").value.trim(),
+        location: document.getElementById("fLocation").value.trim(),
+        status: document.getElementById("fStatus").value,
+        date: document.getElementById("fDate").value,
+        price: parseFloat(document.getElementById("fPrice").value) || 0,
+        notes: document.getElementById("fNotes").value.trim(),
+        updated_at: new Date().toISOString()
+      };
+      if (id) { assets[assets.findIndex(a => a.id === id)] = record; showToast("Demirbaş güncellendi."); }
+      else { assets.unshift(record); showToast("Yeni demirbaş eklendi."); }
+      persistLocal(); renderAssets(); closeAssetModal(); await pushRecordToCloud(record);
+    }
+
+    async function deleteAsset(id) {
+      if (!confirm("Bu demirbaşı silmek istediğine emin misin?")) return;
+      assets = assets.filter(a => a.id !== id);
+      persistLocal(); renderAssets(); showToast("Demirbaş silindi."); await deleteRecordFromCloud(id);
+    }
+
+    function statusBadge(status) {
+      const map = { "Aktif": "bg-emerald-100 text-emerald-700", "Arızalı": "bg-rose-100 text-rose-700", "Bakımda": "bg-amber-100 text-amber-700", "Hurda": "bg-slate-200 text-slate-700" };
+      return `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${map[status] || "bg-slate-100 text-slate-700"}">${escapeHtml(status)}</span>`;
+    }
+
+    function renderAssets() {
+      const q = document.getElementById("searchInput").value.toLowerCase().trim();
+      const cat = document.getElementById("categoryFilter").value;
+      const st = document.getElementById("statusFilter").value;
+      const filtered = assets.filter(a => {
+        const matchQ = !q || [a.barcode, a.name, a.assigned, a.location, a.serial].some(v => (v || "").toLowerCase().includes(q));
+        return matchQ && (!cat || a.category === cat) && (!st || a.status === st);
+      });
+
+      document.getElementById("statTotal").textContent = assets.length;
+      document.getElementById("statActive").textContent = assets.filter(a => a.status === "Aktif").length;
+      document.getElementById("statIssue").textContent = assets.filter(a => a.status === "Arızalı" || a.status === "Bakımda").length;
+      document.getElementById("statValue").textContent = assets.reduce((s, a) => s + (Number(a.price) || 0), 0).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " ₺";
+
+      const tbody = document.getElementById("assetTableBody");
+      const cards = document.getElementById("assetCardList");
+      const empty = document.getElementById("emptyState");
+      if (filtered.length === 0) { tbody.innerHTML = ""; cards.innerHTML = ""; empty.classList.remove("hidden"); return; }
+      empty.classList.add("hidden");
+
+      tbody.innerHTML = filtered.map(a => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="py-3 px-3 font-mono text-xs text-slate-600">${escapeHtml(a.barcode)}</td>
+          <td class="py-3 px-3 font-semibold text-slate-800">${escapeHtml(a.name)}${a.serial ? `<div class="text-xs font-normal text-slate-400">SN: ${escapeHtml(a.serial)}</div>` : ""}</td>
+          <td class="py-3 px-3 text-slate-600">${escapeHtml(a.category)}</td>
+          <td class="py-3 px-3 text-slate-700">${escapeHtml(a.assigned || "-")}</td>
+          <td class="py-3 px-3 text-slate-600">${escapeHtml(a.location || "-")}</td>
+          <td class="py-3 px-3">${statusBadge(a.status)}</td>
+          <td class="py-3 px-3 text-right font-medium text-slate-700">${(Number(a.price) || 0).toLocaleString("tr-TR")} ₺</td>
+          <td class="py-3 px-3 text-right space-x-2 whitespace-nowrap">
+            <button onclick="openAssetModal('${a.id}')" class="text-indigo-600 hover:underline font-medium">Düzenle</button>
+            <button onclick="deleteAsset('${a.id}')" class="text-rose-600 hover:underline font-medium">Sil</button>
+          </td>
+        </tr>`).join("");
+
+      cards.innerHTML = filtered.map(a => `
+        <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50/50 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div><p class="font-bold text-slate-800">${escapeHtml(a.name)}</p><p class="font-mono text-xs text-slate-500">${escapeHtml(a.barcode)}</p></div>
+            ${statusBadge(a.status)}
+          </div>
+          <div class="text-xs text-slate-600 grid grid-cols-2 gap-1 pt-1">
+            <span><strong>Kategori:</strong> ${escapeHtml(a.category)}</span>
+            <span><strong>Zimmet:</strong> ${escapeHtml(a.assigned || "-")}</span>
+            <span><strong>Konum:</strong> ${escapeHtml(a.location || "-")}</span>
+            <span><strong>Fiyat:</strong> ${(Number(a.price) || 0).toLocaleString("tr-TR")} ₺</span>
+          </div>
+          <div class="flex justify-end gap-3 pt-2 border-t border-slate-200 text-xs font-semibold">
+            <button onclick="openAssetModal('${a.id}')" class="text-indigo-600">Düzenle</button>
+            <button onclick="deleteAsset('${a.id}')" class="text-rose-600">Sil</button>
+          </div>
+        </div>`).join("");
+    }
+
+    function exportCSV() {
+      if (assets.length === 0) return showToast("Dışa aktarılacak kayıt yok.");
+      const headers = ["Barkod", "Ürün Adı", "Kategori", "Seri No", "Zimmetli Kişi", "Konum", "Durum", "Alış Tarihi", "Fiyat (TL)", "Notlar"];
+      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const rows = assets.map(a => [a.barcode, a.name, a.category, a.serial, a.assigned, a.location, a.status, a.date, a.price, a.notes].map(esc).join(";"));
+      const blob = new Blob(["\uFEFF" + headers.map(esc).join(";") + "\n" + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a"); link.href = url; link.download = `demirbas-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadAppIcon() {
+      const c = document.createElement("canvas");
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#4338ca";
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.fillStyle = "#ffffff";
+      const bars = [[116, 26], [156, 14], [188, 34], [238, 16], [272, 28], [316, 12], [344, 32], [390, 14]];
+      bars.forEach(([x, w]) => ctx.fillRect(x, 146, w, 220));
+      c.toBlob((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = "icon-512.png"; a.click();
+        URL.revokeObjectURL(url);
+        showToast("icon-512.png indirildi!");
+      }, "image/png");
+    }
+
+    function openSettingsModal() {
+      document.getElementById("sbUrl").value = cloudConfig?.url || "";
+      document.getElementById("sbKey").value = cloudConfig?.key || "";
+      document.getElementById("settingsModal").classList.remove("hidden");
+    }
+    function closeSettingsModal() { document.getElementById("settingsModal").classList.add("hidden"); }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(assets, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = `demirbas-yedek-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importJSON(event) {
+      const file = event.target.files?.[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!Array.isArray(data)) throw new Error();
+          assets = data; persistLocal(); renderAssets(); closeSettingsModal(); showToast("Yedek geri yüklendi.");
+        } catch { alert("Geçersiz yedek dosyası!"); }
+      };
+      reader.readAsText(file);
+    }
+
+    function clearAllData() {
+      if (!confirm("Tüm yerel demirbaş kayıtları silinecek! Emin misin?")) return;
+      assets = []; persistLocal(); renderAssets(); closeSettingsModal(); showToast("Tüm kayıtlar temizlendi.");
+    }
+
+    function loadSampleData() {
+      assets = [
+        { id: crypto.randomUUID(), barcode: "8690001000012", name: "Dell Latitude 5540 Laptop", category: "Bilgisayar & BT", serial: "DL-99482", assigned: "Ahmet Yılmaz", location: "Yazılım Odası", status: "Aktif", date: "2026-01-15", price: 42500, notes: "Çantası ile teslim edildi." },
+        { id: crypto.randomUUID(), barcode: "DMB-2026-104822", name: "Herman Miller Çalışma Koltuğu", category: "Ofis Mobilyası", serial: "", assigned: "Ayşe Kaya", location: "Yönetim Katı", status: "Aktif", date: "2025-11-10", price: 18900, notes: "" }
+      ];
+      persistLocal(); renderAssets(); showToast("Örnek veriler yüklendi.");
+    }
+
+    function updateSyncBadge() {
+      document.getElementById("syncBadge").textContent = (cloudConfig?.url && cloudConfig?.key) ? "Bulut Senkronizasyonu Aktif" : "Yerel Depolama Aktif";
+    }
+
+    function saveCloudConfig() {
+      const url = document.getElementById("sbUrl").value.trim().replace(/\/$/, "");
+      const key = document.getElementById("sbKey").value.trim();
+      if (!url || !key) { localStorage.removeItem(CLOUD_KEY); cloudConfig = null; updateSyncBadge(); return showToast("Bulut bağlantısı kaldırıldı."); }
+      cloudConfig = { url, key }; localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudConfig)); updateSyncBadge(); showToast("Bulut ayarları kaydedildi.");
+    }
+
+    async function syncFromCloud(silent = false) {
+      if (!cloudConfig?.url || !cloudConfig?.key) return;
+      try {
+        const res = await fetch(`${cloudConfig.url}/rest/v1/assets?select=*&order=updated_at.desc`, { headers: { apikey: cloudConfig.key, Authorization: `Bearer ${cloudConfig.key}` } });
+        if (!res.ok) throw new Error();
+        assets = await res.json(); persistLocal(); renderAssets();
+        if (!silent) showToast("Veriler buluttan güncellendi.");
+      } catch { if (!silent) alert("Bulut bağlantısı başarısız."); }
+    }
+
+    async function pushRecordToCloud(record) {
+      if (!cloudConfig?.url || !cloudConfig?.key) return;
+      try {
+        await fetch(`${cloudConfig.url}/rest/v1/assets`, {
+          method: "POST",
+          headers: { apikey: cloudConfig.key, Authorization: `Bearer ${cloudConfig.key}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates" },
+          body: JSON.stringify(record)
+        });
+      } catch {}
+    }
+
+    async function deleteRecordFromCloud(id) {
+      if (!cloudConfig?.url || !cloudConfig?.key) return;
+      try { await fetch(`${cloudConfig.url}/rest/v1/assets?id=eq.${encodeURIComponent(id)}`, { method: "DELETE", headers: { apikey: cloudConfig.key, Authorization: `Bearer ${cloudConfig.key}` } }); } catch {}
+    }
+  </script>
+</body>
+</html><!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#4338ca" />
+  <title>Demirbaş & Envanter Takip Sistemi</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-512.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    #reader video { border-radius: 0.75rem; object-fit: cover; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-20 md:pb-8">
+
+  <!-- Üst Menü -->
+  <header class="bg-indigo-700 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="bg-white/15 p-2 rounded-lg">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8h1v8H7V8zm3 0h1v8h-1V8zm3 0h2v8h-2V8zm4 0h1v8h-1V8z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold leading-tight">Demirbaş Takip</h1>
+          <p id="syncBadge" class="text-xs text-indigo-200">Yerel Depolama Aktif</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="openScannerModal()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shadow transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          Barkod Tara
+        </button>
+        <button onclick="openAssetModal()" class="bg-white text-indigo-700 hover:bg-indigo-50 px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shadow transition">
+          <span>+ Yeni Ekle</span>
+        </button>
+        <button onclick="exportCSV()" class="bg-indigo-600 hover:bg-indigo-500 border border-indigo-400/40 px-3 py-2 rounded-lg text-sm font-medium transition">
+          Excel
+        </button>
+        <button onclick="openSettingsModal()" class="bg-indigo-800 hover:bg-indigo-900 px-3 py-2 rounded-lg text-sm font-medium transition">
+          Ayarlar
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Hızlı Barkod Sorgulama / USB Okuyucu Barı -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+      <div class="flex flex-col md:flex-row gap-3 items-stretch md:items-center">
+        <div class="flex-1 relative">
+          <input id="quickBarcodeInput" type="text" placeholder="Barkod numarası yazıp Enter'a basın veya okuyucuyla okutun..."
+            class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm"
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); processQuickBarcode(); }">
+          <svg class="w-5 h-5 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+        </div>
+        <button onclick="processQuickBarcode()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition">
+          Sorgula / Ekle
+        </button>
+      </div>
+    </section>
+
+    <!-- Özet Kartları -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-slate-500 uppercase">Toplam Demirbaş</p>
+        <p id="statTotal" class="text-2xl font-bold text-slate-800 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-emerald-600 uppercase">Aktif / Sağlam</p>
+        <p id="statActive" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-amber-600 uppercase">Arızalı / Bakımda</p>
+        <p id="statIssue" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-indigo-600 uppercase">Toplam Değer</p>
+        <p id="statValue" class="text-2xl font-bold text-indigo-700 mt-1">0 ₺</p>
+      </div>
+    </section>
+
+    <!-- Arama ve Filtreleme -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <input id="searchInput" type="text" oninput="renderAssets()" placeholder="Ara (Barkod, ürün, zimmet, konum, seri no)..."
+          class="md:col-span-2 px-3.5 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+        <select id="categoryFilter" onchange="renderAssets()" class="px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+          <option value="">Tüm Kategoriler</option>
+          <option>Bilgisayar & BT</option>
+          <option>Ofis Mobilyası</option>
+          <option>Elektronik</option>
+          <option>Makine & Ekipman</option>
+          <option>Araç</option>
+          <option>Diğer</option>
+        </select>
+        <select id="statusFilter" onchange="renderAssets()" class="px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+          <option value="">Tüm Durumlar</option>
+          <option>Aktif</option>
+          <option>Arızalı</option>
+          <option>Bakımda</option>
+          <option>Hurda</option>
+        </select>
+      </div>
+
+      <!-- Masaüstü Tablo -->
+      <div class="hidden md:block overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase bg-slate-50">
+              <th class="py-3 px-3">Barkod</th>
+              <th class="py-3 px-3">Ürün / Demirbaş</th>
+              <th class="py-3 px-3">Kategori</th>
+              <th class="py-3 px-3">Zimmetli Kişi</th>
+              <th class="py-3 px-3">Konum</th>
+              <th class="py-3 px-3">Durum</th>
+              <th class="py-3 px-3 text-right">Fiyat</th>
+              <th class="py-3 px-3 text-right">İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="assetTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+        </table>
+      </div>
+
+      <!-- Mobil Kart Listesi -->
+      <div id="assetCardList" class="md:hidden space-y-3"></div>
+
+      <!-- Boş Durum -->
+      <div id="emptyState" class="hidden text-center py-12 text-slate-500">
+        <p class="text-base font-medium">Henüz kayıtlı demirbaş bulunamadı.</p>
+        <p class="text-sm mt-1">Barkod taratarak veya "Yeni Ekle" butonunu kullanarak ilk kaydı oluşturabilirsin.</p>
+        <button onclick="loadSampleData()" class="mt-4 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-md font-medium">
+          Test İçin Örnek Veri Yükle
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobil Alt Hızlı Tarama Butonu -->
+  <div class="md:hidden fixed bottom-4 right-4 z-30">
+    <button onclick="openScannerModal()" class="bg-emerald-500 hover:bg-emerald-600 text-white p-4 rounded-full shadow-xl flex items-center justify-center">
+      <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+    </button>
+  </div>
+
+  <!-- MODAL 1: Barkod Tarayıcı -->
+  <div id="scannerModal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-slate-800">Barkod / QR Tarat</h2>
+        <button onclick="closeScannerModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+      <div id="reader" class="w-full bg-slate-900 rounded-xl overflow-hidden min-h-[240px] flex items-center justify-center text-slate-400 text-sm">
+        Kamera başlatılıyor...
+      </div>
+      <p id="scannerError" class="hidden text-xs text-rose-600 bg-rose-50 p-2.5 rounded-lg"></p>
+      <div class="border-t pt-3 flex flex-col gap-2">
+        <label class="w-full cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-700 text-center py-2.5 px-4 rounded-lg text-sm font-medium transition">
+          Fotoğraftan / Galeriden Barkod Oku
+          <input type="file" accept="image/*" class="hidden" onchange="scanFromFile(event)">
+        </label>
+        <div id="file-scan-temp" class="hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Demirbaş Ekle / Düzenle -->
+  <div id="assetModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 my-8 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-3 mb-4">
+        <h2 id="assetModalTitle" class="text-lg font-bold text-slate-800">Yeni Demirbaş Ekle</h2>
+        <button onclick="closeAssetModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+      <form id="assetForm" onsubmit="saveAsset(event)" class="space-y-4">
+        <input type="hidden" id="editAssetId">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Barkod Numarası *</label>
+            <div class="flex gap-2">
+              <input id="fBarcode" required type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Örn: 8691234567890">
+              <button type="button" onclick="generateBarcode()" class="bg-slate-100 hover:bg-slate-200 px-2.5 rounded-lg text-xs font-medium text-slate-700 shrink-0">Üret</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Demirbaş / Ürün Adı *</label>
+            <input id="fName" required type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Örn: Dell Latitude 5540 Laptop">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
+            <select id="fCategory" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+              <option>Bilgisayar & BT</option>
+              <option>Ofis Mobilyası</option>
+              <option>Elektronik</option>
+              <option>Makine & Ekipman</option>
+              <option>Araç</option>
+              <option>Diğer</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Seri Numarası</label>
+            <input id="fSerial" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Opsiyonel">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Zimmetli Kişi / Departman</label>
+            <input id="fAssigned" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Örn: Ahmet Yılmaz">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Konum (Oda / Şube)</label>
+            <input id="fLocation" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Örn: 2. Kat">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Durum</label>
+            <select id="fStatus" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+              <option value="Aktif">Aktif</option>
+              <option value="Arızalı">Arızalı</option>
+              <option value="Bakımda">Bakımda</option>
+              <option value="Hurda">Hurda</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Alış Tarihi</label>
+            <input id="fDate" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Alış Fiyatı (₺)</label>
+            <input id="fPrice" type="number" step="0.01" min="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="0.00">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Notlar</label>
+            <textarea id="fNotes" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Garanti durumu, aksesuarlar vb."></textarea>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="closeAssetModal()" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100">İptal</button>
+          <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-lg text-sm font-semibold shadow">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Ayarlar -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h2 class="text-lg font-bold text-slate-800">Yedekleme, İkon & Bulut</h2>
+        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+
+      <div class="space-y-2">
+        <h3 class="text-sm font-semibold text-slate-700">APK İçin Uygulama İkonu</h3>
+        <p class="text-xs text-slate-500">PWABuilder ile APK oluşturmak için 512x512 ikon dosyasını indirip GitHub deposuna yükleyebilirsin.</p>
+        <button onclick="downloadAppIcon()" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 px-3.5 py-2 rounded-lg text-xs font-semibold">
+          512x512 Uygulama İkonu İndir (icon-512.png)
+        </button>
+      </div>
+
+      <div class="border-t pt-4 space-y-2">
+        <h3 class="text-sm font-semibold text-slate-700">Veri Yedekleme (JSON)</h3>
+        <div class="flex gap-2 flex-wrap">
+          <button onclick="exportJSON()" class="bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold">Yedeği İndir (.json)</button>
+          <label class="cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-800 px-3.5 py-2 rounded-lg text-xs font-semibold">
+            Yedekten Geri Yükle
+            <input type="file" accept=".json" class="hidden" onchange="importJSON(event)">
+          </label>
+          <button onclick="clearAllData()" class="bg-rose-50 hover:bg-rose-100 text-rose-600 px-3.5 py-2 rounded-lg text-xs font-semibold ml-auto">Tümünü Sil</button>
+        </div>
+      </div>
+
+      <div class="border-t pt-4 space-y-3">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-700">Bulut Senkronizasyonu (Opsiyonel - Supabase)</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Birden fazla cihazın aynı veriyi paylaşması için Supabase bilgilerini girebilirsin.</p>
+        </div>
+        <input id="sbUrl" type="text" placeholder="Supabase Project URL" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none">
+        <input id="sbKey" type="password" placeholder="Supabase Anon Public Key" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none">
+        <div class="flex gap-2">
+          <button onclick="saveCloudConfig()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-semibold">Bağlantıyı Kaydet</button>
+          <button onclick="syncFromCloud()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-xs font-semibold">Buluttan Çek</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg z-50"></div>
+
+  <script>
+    const STORAGE_KEY = "demirbas_envanter_v1";
+    const CLOUD_KEY = "demirbas_cloud_v1";
+    let assets = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let cloudConfig = JSON.parse(localStorage.getItem(CLOUD_KEY) || "null");
+    let html5QrCode = null;
+    let isScanning = false;
+
+    document.addEventListener("DOMContentLoaded", () => {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+      updateSyncBadge();
+      if (cloudConfig?.url && cloudConfig?.key) syncFromCloud(true);
+      renderAssets();
+    });
+
+    let scanBuffer = "";
+    let lastKeyTime = 0;
+    document.addEventListener("keydown", (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const now = Date.now();
+      if (now - lastKeyTime > 100) scanBuffer = "";
+      lastKeyTime = now;
+      if (e.key === "Enter" && scanBuffer.length >= 3) {
+        e.preventDefault();
+        const code = scanBuffer.trim();
+        scanBuffer = "";
+        handleBarcodeScanned(code);
+      } else if (e.key.length === 1) {
+        scanBuffer += e.key;
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 3000);
+    }
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine"; osc.frequency.value = 1000; gain.gain.value = 0.12;
+        osc.connect(gain); gain.connect(ctx.destination); osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 120);
+      } catch {}
+    }
+
+    function persistLocal() { localStorage.setItem(STORAGE_KEY, JSON.stringify(assets)); }
+
+    function processQuickBarcode() {
+      const input = document.getElementById("quickBarcodeInput");
+      const code = input.value.trim();
+      if (!code) return showToast("Lütfen bir barkod numarası girin.");
+      input.value = "";
+      handleBarcodeScanned(code);
+    }
+
+    function handleBarcodeScanned(code) {
+      playBeep();
+      const existing = assets.find(a => a.barcode.toLowerCase() === code.toLowerCase());
+      if (existing) {
+        showToast(`Demirbaş bulundu: ${existing.name}`);
+        openAssetModal(existing.id);
+      } else {
+        showToast(`Yeni barkod (${code}) - Kayıt formu açıldı`);
+        openAssetModal(null, code);
+      }
+    }
+
+    async function openScannerModal() {
+      document.getElementById("scannerModal").classList.remove("hidden");
+      const errEl = document.getElementById("scannerError");
+      errEl.classList.add("hidden");
+      try {
+        if (!html5QrCode) html5QrCode = new Html5Qrcode("reader");
+        isScanning = true;
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 250, height: 160 } },
+          async (decodedText) => {
+            await closeScannerModal();
+            handleBarcodeScanned(decodedText.trim());
+          },
+          () => {}
+        );
+      } catch {
+        isScanning = false;
+        errEl.textContent = "Kamera açılamadı. Kamera izni verin veya fotoğraftan okumayı kullanın.";
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    async function closeScannerModal() {
+      if (html5QrCode && isScanning) {
+        try { await html5QrCode.stop(); html5QrCode.clear(); } catch {}
+        isScanning = false;
+      }
+      document.getElementById("scannerModal").classList.add("hidden");
+    }
+
+    async function scanFromFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const fileScanner = new Html5Qrcode("file-scan-temp", false);
+        const result = await fileScanner.scanFile(file, false);
+        await closeScannerModal();
+        handleBarcodeScanned(result.trim());
+      } catch {
+        const errEl = document.getElementById("scannerError");
+        errEl.textContent = "Fotoğrafta barkod veya QR kod bulunamadı.";
+        errEl.classList.remove("hidden");
+      } finally { event.target.value = ""; }
+    }
+
+    function openAssetModal(id = null, prefillBarcode = "") {
+      document.getElementById("assetForm").reset();
+      document.getElementById("editAssetId").value = id || "";
+      if (id) {
+        const item = assets.find(a => a.id === id);
+        if (!item) return;
+        document.getElementById("assetModalTitle").textContent = "Demirbaş Kartını Düzenle";
+        document.getElementById("fBarcode").value = item.barcode;
+        document.getElementById("fName").value = item.name;
+        document.getElementById("fCategory").value = item.category;
+        document.getElementById("fSerial").value = item.serial || "";
+        document.getElementById("fAssigned").value = item.assigned || "";
+        document.getElementById("fLocation").value = item.location || "";
+        document.getElementById("fStatus").value = item.status;
+        document.getElementById("fDate").value = item.date || "";
+        document.getElementById("fPrice").value = item.price || "";
+        document.getElementById("fNotes").value = item.notes || "";
+      } else {
+        document.getElementById("assetModalTitle").textContent = "Yeni Demirbaş Ekle";
+        document.getElementById("fBarcode").value = prefillBarcode;
+        document.getElementById("fDate").value = new Date().toISOString().split("T")[0];
+      }
+      document.getElementById("assetModal").classList.remove("hidden");
+    }
+
+    function closeAssetModal() { document.getElementById("assetModal").classList.add("hidden"); }
+
+    function generateBarcode() {
+      const rand = Math.floor(100000 + Math.random() * 900000);
+      document.getElementById("fBarcode").value = `DMB-${new Date().getFullYear()}-${rand}`;
+    }
+
+    async function saveAsset(e) {
+      e.preventDefault();
+      const id = document.getElementById("editAssetId").value;
+      const barcode = document.getElementById("fBarcode").value.trim();
+      if (assets.find(a => a.barcode.toLowerCase() === barcode.toLowerCase() && a.id !== id)) {
+        return alert("Bu barkod numarası zaten kayıtlı!");
+      }
+      const record = {
+        id: id || crypto.randomUUID(), barcode,
+        name: document.getElementById("fName").value.trim(),
+        category: document.getElementById("fCategory").value,
+        serial: document.getElementById("fSerial").value.trim(),
+        assigned: document.getElementById("fAssigned").value.trim(),
+        location: document.getElementById("fLocation").value.trim(),
+        status: document.getElementById("fStatus").value,
+        date: document.getElementById("fDate").value,
+        price: parseFloat(document.getElementById("fPrice").value) || 0,
+        notes: document.getElementById("fNotes").value.trim(),
+        updated_at: new Date().toISOString()
+      };
+      if (id) { assets[assets.findIndex(a => a.id === id)] = record; showToast("Demirbaş güncellendi."); }
+      else { assets.unshift(record); showToast("Yeni demirbaş eklendi."); }
+      persistLocal(); renderAssets(); closeAssetModal(); await pushRecordToCloud(record);
+    }
+
+    async function deleteAsset(id) {
+      if (!confirm("Bu demirbaşı silmek istediğine emin misin?")) return;
+      assets = assets.filter(a => a.id !== id);
+      persistLocal(); renderAssets(); showToast("Demirbaş silindi."); await deleteRecordFromCloud(id);
+    }
+
+    function statusBadge(status) {
+      const map = { "Aktif": "bg-emerald-100 text-emerald-700", "Arızalı": "bg-rose-100 text-rose-700", "Bakımda": "bg-amber-100 text-amber-700", "Hurda": "bg-slate-200 text-slate-700" };
+      return `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${map[status] || "bg-slate-100 text-slate-700"}">${escapeHtml(status)}</span>`;
+    }
+
+    function renderAssets() {
+      const q = document.getElementById("searchInput").value.toLowerCase().trim();
+      const cat = document.getElementById("categoryFilter").value;
+      const st = document.getElementById("statusFilter").value;
+      const filtered = assets.filter(a => {
+        const matchQ = !q || [a.barcode, a.name, a.assigned, a.location, a.serial].some(v => (v || "").toLowerCase().includes(q));
+        return matchQ && (!cat || a.category === cat) && (!st || a.status === st);
+      });
+
+      document.getElementById("statTotal").textContent = assets.length;
+      document.getElementById("statActive").textContent = assets.filter(a => a.status === "Aktif").length;
+      document.getElementById("statIssue").textContent = assets.filter(a => a.status === "Arızalı" || a.status === "Bakımda").length;
+      document.getElementById("statValue").textContent = assets.reduce((s, a) => s + (Number(a.price) || 0), 0).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " ₺";
+
+      const tbody = document.getElementById("assetTableBody");
+      const cards = document.getElementById("assetCardList");
+      const empty = document.getElementById("emptyState");
+      if (filtered.length === 0) { tbody.innerHTML = ""; cards.innerHTML = ""; empty.classList.remove("hidden"); return; }
+      empty.classList.add("hidden");
+
+      tbody.innerHTML = filtered.map(a => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="py-3 px-3 font-mono text-xs text-slate-600">${escapeHtml(a.barcode)}</td>
+          <td class="py-3 px-3 font-semibold text-slate-800">${escapeHtml(a.name)}${a.serial ? `<div class="text-xs font-normal text-slate-400">SN: ${escapeHtml(a.serial)}</div>` : ""}</td>
+          <td class="py-3 px-3 text-slate-600">${escapeHtml(a.category)}</td>
+          <td class="py-3 px-3 text-slate-700">${escapeHtml(a.assigned || "-")}</td>
+          <td class="py-3 px-3 text-slate-600">${escapeHtml(a.location || "-")}</td>
+          <td class="py-3 px-3">${statusBadge(a.status)}</td>
+          <td class="py-3 px-3 text-right font-medium text-slate-700">${(Number(a.price) || 0).toLocaleString("tr-TR")} ₺</td>
+          <td class="py-3 px-3 text-right space-x-2 whitespace-nowrap">
+            <button onclick="openAssetModal('${a.id}')" class="text-indigo-600 hover:underline font-medium">Düzenle</button>
+            <button onclick="deleteAsset('${a.id}')" class="text-rose-600 hover:underline font-medium">Sil</button>
+          </td>
+        </tr>`).join("");
+
+      cards.innerHTML = filtered.map(a => `
+        <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50/50 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div><p class="font-bold text-slate-800">${escapeHtml(a.name)}</p><p class="font-mono text-xs text-slate-500">${escapeHtml(a.barcode)}</p></div>
+            ${statusBadge(a.status)}
+          </div>
+          <div class="text-xs text-slate-600 grid grid-cols-2 gap-1 pt-1">
+            <span><strong>Kategori:</strong> ${escapeHtml(a.category)}</span>
+            <span><strong>Zimmet:</strong> ${escapeHtml(a.assigned || "-")}</span>
+            <span><strong>Konum:</strong> ${escapeHtml(a.location || "-")}</span>
+            <span><strong>Fiyat:</strong> ${(Number(a.price) || 0).toLocaleString("tr-TR")} ₺</span>
+          </div>
+          <div class="flex justify-end gap-3 pt-2 border-t border-slate-200 text-xs font-semibold">
+            <button onclick="openAssetModal('${a.id}')" class="text-indigo-600">Düzenle</button>
+            <button onclick="deleteAsset('${a.id}')" class="text-rose-600">Sil</button>
+          </div>
+        </div>`).join("");
+    }
+
+    function exportCSV() {
+      if (assets.length === 0) return showToast("Dışa aktarılacak kayıt yok.");
+      const headers = ["Barkod", "Ürün Adı", "Kategori", "Seri No", "Zimmetli Kişi", "Konum", "Durum", "Alış Tarihi", "Fiyat (TL)", "Notlar"];
+      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const rows = assets.map(a => [a.barcode, a.name, a.category, a.serial, a.assigned, a.location, a.status, a.date, a.price, a.notes].map(esc).join(";"));
+      const blob = new Blob(["\uFEFF" + headers.map(esc).join(";") + "\n" + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a"); link.href = url; link.download = `demirbas-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadAppIcon() {
+      const c = document.createElement("canvas");
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#4338ca";
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.fillStyle = "#ffffff";
+      const bars = [[116, 26], [156, 14], [188, 34], [238, 16], [272, 28], [316, 12], [344, 32], [390, 14]];
+      bars.forEach(([x, w]) => ctx.fillRect(x, 146, w, 220));
+      c.toBlob((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = "icon-512.png"; a.click();
+        URL.revokeObjectURL(url);
+        showToast("icon-512.png indirildi!");
+      }, "image/png");
+    }
+
+    function openSettingsModal() {
+      document.getElementById("sbUrl").value = cloudConfig?.url || "";
+      document.getElementById("sbKey").value = cloudConfig?.key || "";
+      document.getElementById("settingsModal").classList.remove("hidden");
+    }
+    function closeSettingsModal() { document.getElementById("settingsModal").classList.add("hidden"); }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(assets, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = `demirbas-yedek-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importJSON(event) {
+      const file = event.target.files?.[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!Array.isArray(data)) throw new Error();
+          assets = data; persistLocal(); renderAssets(); closeSettingsModal(); showToast("Yedek geri yüklendi.");
+        } catch { alert("Geçersiz yedek dosyası!"); }
+      };
+      reader.readAsText(file);
+    }
+
+    function clearAllData() {
+      if (!confirm("Tüm yerel demirbaş kayıtları silinecek! Emin misin?")) return;
+      assets = []; persistLocal(); renderAssets(); closeSettingsModal(); showToast("Tüm kayıtlar temizlendi.");
+    }
+
+    function loadSampleData() {
+      assets = [
+        { id: crypto.randomUUID(), barcode: "8690001000012", name: "Dell Latitude 5540 Laptop", category: "Bilgisayar & BT", serial: "DL-99482", assigned: "Ahmet Yılmaz", location: "Yazılım Odası", status: "Aktif", date: "2026-01-15", price: 42500, notes: "Çantası ile teslim edildi." },
+        { id: crypto.randomUUID(), barcode: "DMB-2026-104822", name: "Herman Miller Çalışma Koltuğu", category: "Ofis Mobilyası", serial: "", assigned: "Ayşe Kaya", location: "Yönetim Katı", status: "Aktif", date: "2025-11-10", price: 18900, notes: "" }
+      ];
+      persistLocal(); renderAssets(); showToast("Örnek veriler yüklendi.");
+    }
+
+    function updateSyncBadge() {
+      document.getElementById("syncBadge").textContent = (cloudConfig?.url && cloudConfig?.key) ? "Bulut Senkronizasyonu Aktif" : "Yerel Depolama Aktif";
+    }
+
+    function saveCloudConfig() {
+      const url = document.getElementById("sbUrl").value.trim().replace(/\/$/, "");
+      const key = document.getElementById("sbKey").value.trim();
+      if (!url || !key) { localStorage.removeItem(CLOUD_KEY); cloudConfig = null; updateSyncBadge(); return showToast("Bulut bağlantısı kaldırıldı."); }
+      cloudConfig = { url, key }; localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudConfig)); updateSyncBadge(); showToast("Bulut ayarları kaydedildi.");
+    }
+
+    async function syncFromCloud(silent = false) {
+      if (!cloudConfig?.url || !cloudConfig?.key) return;
+      try {
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#4338ca" />
+  <title>Demirbaş & Envanter Takip Sistemi</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-512.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    #reader video { border-radius: 0.75rem; object-fit: cover; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-20 md:pb-8">
+
+  <!-- Üst Menü -->
+  <header class="bg-indigo-700 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="bg-white/15 p-2 rounded-lg">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8h1v8H7V8zm3 0h1v8h-1V8zm3 0h2v8h-2V8zm4 0h1v8h-1V8z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold leading-tight">Demirbaş Takip</h1>
+          <p id="syncBadge" class="text-xs text-indigo-200">Yerel Depolama Aktif</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="openScannerModal()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shadow transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          Barkod Tara
+        </button>
+        <button onclick="openAssetModal()" class="bg-white text-indigo-700 hover:bg-indigo-50 px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shadow transition">
+          <span>+ Yeni Ekle</span>
+        </button>
+        <button onclick="exportCSV()" class="bg-indigo-600 hover:bg-indigo-500 border border-indigo-400/40 px-3 py-2 rounded-lg text-sm font-medium transition">
+          Excel
+        </button>
+        <button onclick="openSettingsModal()" class="bg-indigo-800 hover:bg-indigo-900 px-3 py-2 rounded-lg text-sm font-medium transition">
+          Ayarlar
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Hızlı Barkod Sorgulama / USB Okuyucu Barı -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+      <div class="flex flex-col md:flex-row gap-3 items-stretch md:items-center">
+        <div class="flex-1 relative">
+          <input id="quickBarcodeInput" type="text" placeholder="Barkod numarası yazıp Enter'a basın veya okuyucuyla okutun..."
+            class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm"
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); processQuickBarcode(); }">
+          <svg class="w-5 h-5 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+        </div>
+        <button onclick="processQuickBarcode()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition">
+          Sorgula / Ekle
+        </button>
+      </div>
+    </section>
+
+    <!-- Özet Kartları -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-slate-500 uppercase">Toplam Demirbaş</p>
+        <p id="statTotal" class="text-2xl font-bold text-slate-800 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-emerald-600 uppercase">Aktif / Sağlam</p>
+        <p id="statActive" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-amber-600 uppercase">Arızalı / Bakımda</p>
+        <p id="statIssue" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-indigo-600 uppercase">Toplam Değer</p>
+        <p id="statValue" class="text-2xl font-bold text-indigo-700 mt-1">0 ₺</p>
+      </div>
+    </section>
+
+    <!-- Arama ve Filtreleme -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <input id="searchInput" type="text" oninput="renderAssets()" placeholder="Ara (Barkod, ürün, zimmet, konum, seri no)..."
+          class="md:col-span-2 px-3.5 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+        <select id="categoryFilter" onchange="renderAssets()" class="px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+          <option value="">Tüm Kategoriler</option>
+          <option>Bilgisayar & BT</option>
+          <option>Ofis Mobilyası</option>
+          <option>Elektronik</option>
+          <option>Makine & Ekipman</option>
+          <option>Araç</option>
+          <option>Diğer</option>
+        </select>
+        <select id="statusFilter" onchange="renderAssets()" class="px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+          <option value="">Tüm Durumlar</option>
+          <option>Aktif</option>
+          <option>Arızalı</option>
+          <option>Bakımda</option>
+          <option>Hurda</option>
+        </select>
+      </div>
+
+      <!-- Masaüstü Tablo -->
+      <div class="hidden md:block overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase bg-slate-50">
+              <th class="py-3 px-3">Barkod</th>
+              <th class="py-3 px-3">Ürün / Demirbaş</th>
+              <th class="py-3 px-3">Kategori</th>
+              <th class="py-3 px-3">Zimmetli Kişi</th>
+              <th class="py-3 px-3">Konum</th>
+              <th class="py-3 px-3">Durum</th>
+              <th class="py-3 px-3 text-right">Fiyat</th>
+              <th class="py-3 px-3 text-right">İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="assetTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+        </table>
+      </div>
+
+      <!-- Mobil Kart Listesi -->
+      <div id="assetCardList" class="md:hidden space-y-3"></div>
+
+      <!-- Boş Durum -->
+      <div id="emptyState" class="hidden text-center py-12 text-slate-500">
+        <p class="text-base font-medium">Henüz kayıtlı demirbaş bulunamadı.</p>
+        <p class="text-sm mt-1">Barkod taratarak veya "Yeni Ekle" butonunu kullanarak ilk kaydı oluşturabilirsin.</p>
+        <button onclick="loadSampleData()" class="mt-4 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-md font-medium">
+          Test İçin Örnek Veri Yükle
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobil Alt Hızlı Tarama Butonu -->
+  <div class="md:hidden fixed bottom-4 right-4 z-30">
+    <button onclick="openScannerModal()" class="bg-emerald-500 hover:bg-emerald-600 text-white p-4 rounded-full shadow-xl flex items-center justify-center">
+      <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+    </button>
+  </div>
+
+  <!-- MODAL 1: Barkod Tarayıcı -->
+  <div id="scannerModal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-slate-800">Barkod / QR Tarat</h2>
+        <button onclick="closeScannerModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+      <div id="reader" class="w-full bg-slate-900 rounded-xl overflow-hidden min-h-[240px] flex items-center justify-center text-slate-400 text-sm">
+        Kamera başlatılıyor...
+      </div>
+      <p id="scannerError" class="hidden text-xs text-rose-600 bg-rose-50 p-2.5 rounded-lg"></p>
+      <div class="border-t pt-3 flex flex-col gap-2">
+        <label class="w-full cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-700 text-center py-2.5 px-4 rounded-lg text-sm font-medium transition">
+          Fotoğraftan / Galeriden Barkod Oku
+          <input type="file" accept="image/*" class="hidden" onchange="scanFromFile(event)">
+        </label>
+        <div id="file-scan-temp" class="hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Demirbaş Ekle / Düzenle -->
+  <div id="assetModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 my-8 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-3 mb-4">
+        <h2 id="assetModalTitle" class="text-lg font-bold text-slate-800">Yeni Demirbaş Ekle</h2>
+        <button onclick="closeAssetModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+      <form id="assetForm" onsubmit="saveAsset(event)" class="space-y-4">
+        <input type="hidden" id="editAssetId">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Barkod Numarası *</label>
+            <div class="flex gap-2">
+              <input id="fBarcode" required type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Örn: 8691234567890">
+              <button type="button" onclick="generateBarcode()" class="bg-slate-100 hover:bg-slate-200 px-2.5 rounded-lg text-xs font-medium text-slate-700 shrink-0">Üret</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Demirbaş / Ürün Adı *</label>
+            <input id="fName" required type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Örn: Dell Latitude 5540 Laptop">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
+            <select id="fCategory" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+              <option>Bilgisayar & BT</option>
+              <option>Ofis Mobilyası</option>
+              <option>Elektronik</option>
+              <option>Makine & Ekipman</option>
+              <option>Araç</option>
+              <option>Diğer</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Seri Numarası</label>
+            <input id="fSerial" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Opsiyonel">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Zimmetli Kişi / Departman</label>
+            <input id="fAssigned" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Örn: Ahmet Yılmaz">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Konum (Oda / Şube)</label>
+            <input id="fLocation" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Örn: 2. Kat">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Durum</label>
+            <select id="fStatus" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+              <option value="Aktif">Aktif</option>
+              <option value="Arızalı">Arızalı</option>
+              <option value="Bakımda">Bakımda</option>
+              <option value="Hurda">Hurda</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Alış Tarihi</label>
+            <input id="fDate" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Alış Fiyatı (₺)</label>
+            <input id="fPrice" type="number" step="0.01" min="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="0.00">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Notlar</label>
+            <textarea id="fNotes" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Garanti durumu, aksesuarlar vb."></textarea>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="closeAssetModal()" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100">İptal</button>
+          <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-lg text-sm font-semibold shadow">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Ayarlar -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h2 class="text-lg font-bold text-slate-800">Yedekleme, İkon & Bulut</h2>
+        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+
+      <div class="space-y-2">
+        <h3 class="text-sm font-semibold text-slate-700">APK İçin Uygulama İkonu</h3>
+        <p class="text-xs text-slate-500">PWABuilder ile APK oluşturmak için 512x512 ikon dosyasını indirip GitHub deposuna yükleyebilirsin.</p>
+        <button onclick="downloadAppIcon()" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 px-3.5 py-2 rounded-lg text-xs font-semibold">
+          512x512 Uygulama İkonu İndir (icon-512.png)
+        </button>
+      </div>
+
+      <div class="border-t pt-4 space-y-2">
+        <h3 class="text-sm font-semibold text-slate-700">Veri Yedekleme (JSON)</h3>
+        <div class="flex gap-2 flex-wrap">
+          <button onclick="exportJSON()" class="bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold">Yedeği İndir (.json)</button>
+          <label class="cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-800 px-3.5 py-2 rounded-lg text-xs font-semibold">
+            Yedekten Geri Yükle
+            <input type="file" accept=".json" class="hidden" onchange="importJSON(event)">
+          </label>
+          <button onclick="clearAllData()" class="bg-rose-50 hover:bg-rose-100 text-rose-600 px-3.5 py-2 rounded-lg text-xs font-semibold ml-auto">Tümünü Sil</button>
+        </div>
+      </div>
+
+      <div class="border-t pt-4 space-y-3">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-700">Bulut Senkronizasyonu (Opsiyonel - Supabase)</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Birden fazla cihazın aynı veriyi paylaşması için Supabase bilgilerini girebilirsin.</p>
+        </div>
+        <input id="sbUrl" type="text" placeholder="Supabase Project URL" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none">
+        <input id="sbKey" type="password" placeholder="Supabase Anon Public Key" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none">
+        <div class="flex gap-2">
+          <button onclick="saveCloudConfig()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-semibold">Bağlantıyı Kaydet</button>
+          <button onclick="syncFromCloud()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-xs font-semibold">Buluttan Çek</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg z-50"></div>
+
+  <script>
+    const STORAGE_KEY = "demirbas_envanter_v1";
+    const CLOUD_KEY = "demirbas_cloud_v1";
+    let assets = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let cloudConfig = JSON.parse(localStorage.getItem(CLOUD_KEY) || "null");
+    let html5QrCode = null;
+    let isScanning = false;
+
+    document.addEventListener("DOMContentLoaded", () => {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+      updateSyncBadge();
+      if (cloudConfig?.url && cloudConfig?.key) syncFromCloud(true);
+      renderAssets();
+    });
+
+    let scanBuffer = "";
+    let lastKeyTime = 0;
+    document.addEventListener("keydown", (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const now = Date.now();
+      if (now - lastKeyTime > 100) scanBuffer = "";
+      lastKeyTime = now;
+      if (e.key === "Enter" && scanBuffer.length >= 3) {
+        e.preventDefault();
+        const code = scanBuffer.trim();
+        scanBuffer = "";
+        handleBarcodeScanned(code);
+      } else if (e.key.length === 1) {
+        scanBuffer += e.key;
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 3000);
+    }
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine"; osc.frequency.value = 1000; gain.gain.value = 0.12;
+        osc.connect(gain); gain.connect(ctx.destination); osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 120);
+      } catch {}
+    }
+
+    function persistLocal() { localStorage.setItem(STORAGE_KEY, JSON.stringify(assets)); }
+
+    function processQuickBarcode() {
+      const input = document.getElementById("quickBarcodeInput");
+      const code = input.value.trim();
+      if (!code) return showToast("Lütfen bir barkod numarası girin.");
+      input.value = "";
+      handleBarcodeScanned(code);
+    }
+
+    function handleBarcodeScanned(code) {
+      playBeep();
+      const existing = assets.find(a => a.barcode.toLowerCase() === code.toLowerCase());
+      if (existing) {
+        showToast(`Demirbaş bulundu: ${existing.name}`);
+        openAssetModal(existing.id);
+      } else {
+        showToast(`Yeni barkod (${code}) - Kayıt formu açıldı`);
+        openAssetModal(null, code);
+      }
+    }
+
+    async function openScannerModal() {
+      document.getElementById("scannerModal").classList.remove("hidden");
+      const errEl = document.getElementById("scannerError");
+      errEl.classList.add("hidden");
+      try {
+        if (!html5QrCode) html5QrCode = new Html5Qrcode("reader");
+        isScanning = true;
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 250, height: 160 } },
+          async (decodedText) => {
+            await closeScannerModal();
+            handleBarcodeScanned(decodedText.trim());
+          },
+          () => {}
+        );
+      } catch {
+        isScanning = false;
+        errEl.textContent = "Kamera açılamadı. Kamera izni verin veya fotoğraftan okumayı kullanın.";
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    async function closeScannerModal() {
+      if (html5QrCode && isScanning) {
+        try { await html5QrCode.stop(); html5QrCode.clear(); } catch {}
+        isScanning = false;
+      }
+      document.getElementById("scannerModal").classList.add("hidden");
+    }
+
+    async function scanFromFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const fileScanner = new Html5Qrcode("file-scan-temp", false);
+        const result = await fileScanner.scanFile(file, false);
+        await closeScannerModal();
+        handleBarcodeScanned(result.trim());
+      } catch {
+        const errEl = document.getElementById("scannerError");
+        errEl.textContent = "Fotoğrafta barkod veya QR kod bulunamadı.";
+        errEl.classList.remove("hidden");
+      } finally { event.target.value = ""; }
+    }
+
+    function openAssetModal(id = null, prefillBarcode = "") {
+      document.getElementById("assetForm").reset();
+      document.getElementById("editAssetId").value = id || "";
+      if (id) {
+        const item = assets.find(a => a.id === id);
+        if (!item) return;
+        document.getElementById("assetModalTitle").textContent = "Demirbaş Kartını Düzenle";
+        document.getElementById("fBarcode").value = item.barcode;
+        document.getElementById("fName").value = item.name;
+        document.getElementById("fCategory").value = item.category;
+        document.getElementById("fSerial").value = item.serial || "";
+        document.getElementById("fAssigned").value = item.assigned || "";
+        document.getElementById("fLocation").value = item.location || "";
+        document.getElementById("fStatus").value = item.status;
+        document.getElementById("fDate").value = item.date || "";
+        document.getElementById("fPrice").value = item.price || "";
+        document.getElementById("fNotes").value = item.notes || "";
+      } else {
+        document.getElementById("assetModalTitle").textContent = "Yeni Demirbaş Ekle";
+        document.getElementById("fBarcode").value = prefillBarcode;
+        document.getElementById("fDate").value = new Date().toISOString().split("T")[0];
+      }
+      document.getElementById("assetModal").classList.remove("hidden");
+    }
+
+    function closeAssetModal() { document.getElementById("assetModal").classList.add("hidden"); }
+
+    function generateBarcode() {
+      const rand = Math.floor(100000 + Math.random() * 900000);
+      document.getElementById("fBarcode").value = `DMB-${new Date().getFullYear()}-${rand}`;
+    }
+
+    async function saveAsset(e) {
+      e.preventDefault();
+      const id = document.getElementById("editAssetId").value;
+      const barcode = document.getElementById("fBarcode").value.trim();
+      if (assets.find(a => a.barcode.toLowerCase() === barcode.toLowerCase() && a.id !== id)) {
+        return alert("Bu barkod numarası zaten kayıtlı!");
+      }
+      const record = {
+        id: id || crypto.randomUUID(), barcode,
+        name: document.getElementById("fName").value.trim(),
+        category: document.getElementById("fCategory").value,
+        serial: document.getElementById("fSerial").value.trim(),
+        assigned: document.getElementById("fAssigned").value.trim(),
+        location: document.getElementById("fLocation").value.trim(),
+        status: document.getElementById("fStatus").value,
+        date: document.getElementById("fDate").value,
+        price: parseFloat(document.getElementById("fPrice").value) || 0,
+        notes: document.getElementById("fNotes").value.trim(),
+        updated_at: new Date().toISOString()
+      };
+      if (id) { assets[assets.findIndex(a => a.id === id)] = record; showToast("Demirbaş güncellendi."); }
+      else { assets.unshift(record); showToast("Yeni demirbaş eklendi."); }
+      persistLocal(); renderAssets(); closeAssetModal(); await pushRecordToCloud(record);
+    }
+
+    async function deleteAsset(id) {
+      if (!confirm("Bu demirbaşı silmek istediğine emin misin?")) return;
+      assets = assets.filter(a => a.id !== id);
+      persistLocal(); renderAssets(); showToast("Demirbaş silindi."); await deleteRecordFromCloud(id);
+    }
+
+    function statusBadge(status) {
+      const map = { "Aktif": "bg-emerald-100 text-emerald-700", "Arızalı": "bg-rose-100 text-rose-700", "Bakımda": "bg-amber-100 text-amber-700", "Hurda": "bg-slate-200 text-slate-700" };
+      return `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${map[status] || "bg-slate-100 text-slate-700"}">${escapeHtml(status)}</span>`;
+    }
+
+    function renderAssets() {
+      const q = document.getElementById("searchInput").value.toLowerCase().trim();
+      const cat = document.getElementById("categoryFilter").value;
+      const st = document.getElementById("statusFilter").value;
+      const filtered = assets.filter(a => {
+        const matchQ = !q || [a.barcode, a.name, a.assigned, a.location, a.serial].some(v => (v || "").toLowerCase().includes(q));
+        return matchQ && (!cat || a.category === cat) && (!st || a.status === st);
+      });
+
+      document.getElementById("statTotal").textContent = assets.length;
+      document.getElementById("statActive").textContent = assets.filter(a => a.status === "Aktif").length;
+      document.getElementById("statIssue").textContent = assets.filter(a => a.status === "Arızalı" || a.status === "Bakımda").length;
+      document.getElementById("statValue").textContent = assets.reduce((s, a) => s + (Number(a.price) || 0), 0).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " ₺";
+
+      const tbody = document.getElementById("assetTableBody");
+      const cards = document.getElementById("assetCardList");
+      const empty = document.getElementById("emptyState");
+      if (filtered.length === 0) { tbody.innerHTML = ""; cards.innerHTML = ""; empty.classList.remove("hidden"); return; }
+      empty.classList.add("hidden");
+
+      tbody.innerHTML = filtered.map(a => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="py-3 px-3 font-mono text-xs text-slate-600">${escapeHtml(a.barcode)}</td>
+          <td class="py-3 px-3 font-semibold text-slate-800">${escapeHtml(a.name)}${a.serial ? `<div class="text-xs font-normal text-slate-400">SN: ${escapeHtml(a.serial)}</div>` : ""}</td>
+          <td class="py-3 px-3 text-slate-600">${escapeHtml(a.category)}</td>
+          <td class="py-3 px-3 text-slate-700">${escapeHtml(a.assigned || "-")}</td>
+          <td class="py-3 px-3 text-slate-600">${escapeHtml(a.location || "-")}</td>
+          <td class="py-3 px-3">${statusBadge(a.status)}</td>
+          <td class="py-3 px-3 text-right font-medium text-slate-700">${(Number(a.price) || 0).toLocaleString("tr-TR")} ₺</td>
+          <td class="py-3 px-3 text-right space-x-2 whitespace-nowrap">
+            <button onclick="openAssetModal('${a.id}')" class="text-indigo-600 hover:underline font-medium">Düzenle</button>
+            <button onclick="deleteAsset('${a.id}')" class="text-rose-600 hover:underline font-medium">Sil</button>
+          </td>
+        </tr>`).join("");
+
+      cards.innerHTML = filtered.map(a => `
+        <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50/50 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div><p class="font-bold text-slate-800">${escapeHtml(a.name)}</p><p class="font-mono text-xs text-slate-500">${escapeHtml(a.barcode)}</p></div>
+            ${statusBadge(a.status)}
+          </div>
+          <div class="text-xs text-slate-600 grid grid-cols-2 gap-1 pt-1">
+            <span><strong>Kategori:</strong> ${escapeHtml(a.category)}</span>
+            <span><strong>Zimmet:</strong> ${escapeHtml(a.assigned || "-")}</span>
+            <span><strong>Konum:</strong> ${escapeHtml(a.location || "-")}</span>
+            <span><strong>Fiyat:</strong> ${(Number(a.price) || 0).toLocaleString("tr-TR")} ₺</span>
+          </div>
+          <div class="flex justify-end gap-3 pt-2 border-t border-slate-200 text-xs font-semibold">
+            <button onclick="openAssetModal('${a.id}')" class="text-indigo-600">Düzenle</button>
+            <button onclick="deleteAsset('${a.id}')" class="text-rose-600">Sil</button>
+          </div>
+        </div>`).join("");
+    }
+
+    function exportCSV() {
+      if (assets.length === 0) return showToast("Dışa aktarılacak kayıt yok.");
+      const headers = ["Barkod", "Ürün Adı", "Kategori", "Seri No", "Zimmetli Kişi", "Konum", "Durum", "Alış Tarihi", "Fiyat (TL)", "Notlar"];
+      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const rows = assets.map(a => [a.barcode, a.name, a.category, a.serial, a.assigned, a.location, a.status, a.date, a.price, a.notes].map(esc).join(";"));
+      const blob = new Blob(["\uFEFF" + headers.map(esc).join(";") + "\n" + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a"); link.href = url; link.download = `demirbas-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadAppIcon() {
+      const c = document.createElement("canvas");
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#4338ca";
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.fillStyle = "#ffffff";
+      const bars = [[116, 26], [156, 14], [188, 34], [238, 16], [272, 28], [316, 12], [344, 32], [390, 14]];
+      bars.forEach(([x, w]) => ctx.fillRect(x, 146, w, 220));
+      c.toBlob((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = "icon-512.png"; a.click();
+        URL.revokeObjectURL(url);
+        showToast("icon-512.png indirildi!");
+      }, "image/png");
+    }
+
+    function openSettingsModal() {
+      document.getElementById("sbUrl").value = cloudConfig?.url || "";
+      document.getElementById("sbKey").value = cloudConfig?.key || "";
+      document.getElementById("settingsModal").classList.remove("hidden");
+    }
+    function closeSettingsModal() { document.getElementById("settingsModal").classList.add("hidden"); }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(assets, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = `demirbas-yedek-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importJSON(event) {
+      const file = event.target.files?.[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!Array.isArray(data)) throw new Error();
+          assets = data; persistLocal(); renderAssets(); closeSettingsModal(); showToast("Yedek geri yüklendi.");
+        } catch { alert("Geçersiz yedek dosyası!"); }
+      };
+      reader.readAsText(file);
+    }
+
+    function clearAllData() {
+      if (!confirm("Tüm yerel demirbaş kayıtları silinecek! Emin misin?")) return;
+      assets = []; persistLocal(); renderAssets(); closeSettingsModal(); showToast("Tüm kayıtlar temizlendi.");
+    }
+
+    function loadSampleData() {
+      assets = [
+        { id: crypto.randomUUID(), barcode: "8690001000012", name: "Dell Latitude 5540 Laptop", category: "Bilgisayar & BT", serial: "DL-99482", assigned: "Ahmet Yılmaz", location: "Yazılım Odası", status: "Aktif", date: "2026-01-15", price: 42500, notes: "Çantası ile teslim edildi." },
+        { id: crypto.randomUUID(), barcode: "DMB-2026-104822", name: "Herman Miller Çalışma Koltuğu", category: "Ofis Mobilyası", serial: "", assigned: "Ayşe Kaya", location: "Yönetim Katı", status: "Aktif", date: "2025-11-10", price: 18900, notes: "" }
+      ];
+      persistLocal(); renderAssets(); showToast("Örnek veriler yüklendi.");
+    }
+
+    function updateSyncBadge() {
+      document.getElementById("syncBadge").textContent = (cloudConfig?.url && cloudConfig?.key) ? "Bulut Senkronizasyonu Aktif" : "Yerel Depolama Aktif";
+    }
+
+    function saveCloudConfig() {
+      const url = document.getElementById("sbUrl").value.trim().replace(/\/$/, "");
+      const key = document.getElementById("sbKey").value.trim();
+      if (!url || !key) { localStorage.removeItem(CLOUD_KEY); cloudConfig = null; updateSyncBadge(); return showToast("Bulut bağlantısı kaldırıldı."); }
+      cloudConfig = { url, key }; localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudConfig)); updateSyncBadge(); showToast("Bulut ayarları kaydedildi.");
+    }
+
+   <!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#4338ca" />
+  <title>Demirbaş & Envanter Takip Sistemi</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-512.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    #reader video { border-radius: 0.75rem; object-fit: cover; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-20 md:pb-8">
+
+  <!-- Üst Menü -->
+  <header class="bg-indigo-700 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="bg-white/15 p-2 rounded-lg">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8h1v8H7V8zm3 0h1v8h-1V8zm3 0h2v8h-2V8zm4 0h1v8h-1V8z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold leading-tight">Demirbaş Takip</h1>
+          <p id="syncBadge" class="text-xs text-indigo-200">Yerel Depolama Aktif</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="openScannerModal()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shadow transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          Barkod Tara
+        </button>
+        <button onclick="openAssetModal()" class="bg-white text-indigo-700 hover:bg-indigo-50 px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shadow transition">
+          <span>+ Yeni Ekle</span>
+        </button>
+        <button onclick="exportCSV()" class="bg-indigo-600 hover:bg-indigo-500 border border-indigo-400/40 px-3 py-2 rounded-lg text-sm font-medium transition">
+          Excel
+        </button>
+        <button onclick="openSettingsModal()" class="bg-indigo-800 hover:bg-indigo-900 px-3 py-2 rounded-lg text-sm font-medium transition">
+          Ayarlar
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Hızlı Barkod Sorgulama / USB Okuyucu Barı -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+      <div class="flex flex-col md:flex-row gap-3 items-stretch md:items-center">
+        <div class="flex-1 relative">
+          <input id="quickBarcodeInput" type="text" placeholder="Barkod numarası yazıp Enter'a basın veya okuyucuyla okutun..."
+            class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm"
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); processQuickBarcode(); }">
+          <svg class="w-5 h-5 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+        </div>
+        <button onclick="processQuickBarcode()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition">
+          Sorgula / Ekle
+        </button>
+      </div>
+    </section>
+
+    <!-- Özet Kartları -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-slate-500 uppercase">Toplam Demirbaş</p>
+        <p id="statTotal" class="text-2xl font-bold text-slate-800 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-emerald-600 uppercase">Aktif / Sağlam</p>
+        <p id="statActive" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-amber-600 uppercase">Arızalı / Bakımda</p>
+        <p id="statIssue" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-indigo-600 uppercase">Toplam Değer</p>
+        <p id="statValue" class="text-2xl font-bold text-indigo-700 mt-1">0 ₺</p>
+      </div>
+    </section>
+
+    <!-- Arama ve Filtreleme -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <input id="searchInput" type="text" oninput="renderAssets()" placeholder="Ara (Barkod, ürün, zimmet, konum, seri no)..."
+          class="md:col-span-2 px-3.5 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+        <select id="categoryFilter" onchange="renderAssets()" class="px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+          <option value="">Tüm Kategoriler</option>
+          <option>Bilgisayar & BT</option>
+          <option>Ofis Mobilyası</option>
+          <option>Elektronik</option>
+          <option>Makine & Ekipman</option>
+          <option>Araç</option>
+          <option>Diğer</option>
+        </select>
+        <select id="statusFilter" onchange="renderAssets()" class="px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+          <option value="">Tüm Durumlar</option>
+          <option>Aktif</option>
+          <option>Arızalı</option>
+          <option>Bakımda</option>
+          <option>Hurda</option>
+        </select>
+      </div>
+
+      <!-- Masaüstü Tablo -->
+      <div class="hidden md:block overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase bg-slate-50">
+              <th class="py-3 px-3">Barkod</th>
+              <th class="py-3 px-3">Ürün / Demirbaş</th>
+              <th class="py-3 px-3">Kategori</th>
+              <th class="py-3 px-3">Zimmetli Kişi</th>
+              <th class="py-3 px-3">Konum</th>
+              <th class="py-3 px-3">Durum</th>
+              <th class="py-3 px-3 text-right">Fiyat</th>
+              <th class="py-3 px-3 text-right">İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="assetTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+        </table>
+      </div>
+
+      <!-- Mobil Kart Listesi -->
+      <div id="assetCardList" class="md:hidden space-y-3"></div>
+
+      <!-- Boş Durum -->
+      <div id="emptyState" class="hidden text-center py-12 text-slate-500">
+        <p class="text-base font-medium">Henüz kayıtlı demirbaş bulunamadı.</p>
+        <p class="text-sm mt-1">Barkod taratarak veya "Yeni Ekle" butonunu kullanarak ilk kaydı oluşturabilirsin.</p>
+        <button onclick="loadSampleData()" class="mt-4 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-md font-medium">
+          Test İçin Örnek Veri Yükle
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobil Alt Hızlı Tarama Butonu -->
+  <div class="md:hidden fixed bottom-4 right-4 z-30">
+    <button onclick="openScannerModal()" class="bg-emerald-500 hover:bg-emerald-600 text-white p-4 rounded-full shadow-xl flex items-center justify-center">
+      <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+    </button>
+  </div>
+
+  <!-- MODAL 1: Barkod Tarayıcı -->
+  <div id="scannerModal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-slate-800">Barkod / QR Tarat</h2>
+        <button onclick="closeScannerModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+      <div id="reader" class="w-full bg-slate-900 rounded-xl overflow-hidden min-h-[240px] flex items-center justify-center text-slate-400 text-sm">
+        Kamera başlatılıyor...
+      </div>
+      <p id="scannerError" class="hidden text-xs text-rose-600 bg-rose-50 p-2.5 rounded-lg"></p>
+      <div class="border-t pt-3 flex flex-col gap-2">
+        <label class="w-full cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-700 text-center py-2.5 px-4 rounded-lg text-sm font-medium transition">
+          Fotoğraftan / Galeriden Barkod Oku
+          <input type="file" accept="image/*" class="hidden" onchange="scanFromFile(event)">
+        </label>
+        <div id="file-scan-temp" class="hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Demirbaş Ekle / Düzenle -->
+  <div id="assetModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 my-8 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-3 mb-4">
+        <h2 id="assetModalTitle" class="text-lg font-bold text-slate-800">Yeni Demirbaş Ekle</h2>
+        <button onclick="closeAssetModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+      <form id="assetForm" onsubmit="saveAsset(event)" class="space-y-4">
+        <input type="hidden" id="editAssetId">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Barkod Numarası *</label>
+            <div class="flex gap-2">
+              <input id="fBarcode" required type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Örn: 8691234567890">
+              <button type="button" onclick="generateBarcode()" class="bg-slate-100 hover:bg-slate-200 px-2.5 rounded-lg text-xs font-medium text-slate-700 shrink-0">Üret</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Demirbaş / Ürün Adı *</label>
+            <input id="fName" required type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Örn: Dell Latitude 5540 Laptop">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
+            <select id="fCategory" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+              <option>Bilgisayar & BT</option>
+              <option>Ofis Mobilyası</option>
+              <option>Elektronik</option>
+              <option>Makine & Ekipman</option>
+              <option>Araç</option>
+              <option>Diğer</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Seri Numarası</label>
+            <input id="fSerial" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Opsiyonel">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Zimmetli Kişi / Departman</label>
+            <input id="fAssigned" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Örn: Ahmet Yılmaz">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Konum (Oda / Şube)</label>
+            <input id="fLocation" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Örn: 2. Kat">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Durum</label>
+            <select id="fStatus" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+              <option value="Aktif">Aktif</option>
+              <option value="Arızalı">Arızalı</option>
+              <option value="Bakımda">Bakımda</option>
+              <option value="Hurda">Hurda</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Alış Tarihi</label>
+            <input id="fDate" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Alış Fiyatı (₺)</label>
+            <input id="fPrice" type="number" step="0.01" min="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="0.00">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Notlar</label>
+            <textarea id="fNotes" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Garanti durumu, aksesuarlar vb."></textarea>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="closeAssetModal()" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100">İptal</button>
+          <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-lg text-sm font-semibold shadow">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Ayarlar -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h2 class="text-lg font-bold text-slate-800">Yedekleme, İkon & Bulut</h2>
+        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+
+      <div class="space-y-2">
+        <h3 class="text-sm font-semibold text-slate-700">APK İçin Uygulama İkonu</h3>
+        <p class="text-xs text-slate-500">PWABuilder ile APK oluşturmak için 512x512 ikon dosyasını indirip GitHub deposuna yükleyebilirsin.</p>
+        <button onclick="downloadAppIcon()" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 px-3.5 py-2 rounded-lg text-xs font-semibold">
+          512x512 Uygulama İkonu İndir (icon-512.png)
+        </button>
+      </div>
+
+      <div class="border-t pt-4 space-y-2">
+        <h3 class="text-sm font-semibold text-slate-700">Veri Yedekleme (JSON)</h3>
+        <div class="flex gap-2 flex-wrap">
+          <button onclick="exportJSON()" class="bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold">Yedeği İndir (.json)</button>
+          <label class="cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-800 px-3.5 py-2 rounded-lg text-xs font-semibold">
+            Yedekten Geri Yükle
+            <input type="file" accept=".json" class="hidden" onchange="importJSON(event)">
+          </label>
+          <button onclick="clearAllData()" class="bg-rose-50 hover:bg-rose-100 text-rose-600 px-3.5 py-2 rounded-lg text-xs font-semibold ml-auto">Tümünü Sil</button>
+        </div>
+      </div>
+
+      <div class="border-t pt-4 space-y-3">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-700">Bulut Senkronizasyonu (Opsiyonel - Supabase)</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Birden fazla cihazın aynı veriyi paylaşması için Supabase bilgilerini girebilirsin.</p>
+        </div>
+        <input id="sbUrl" type="text" placeholder="Supabase Project URL" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none">
+        <input id="sbKey" type="password" placeholder="Supabase Anon Public Key" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none">
+        <div class="flex gap-2">
+          <button onclick="saveCloudConfig()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-semibold">Bağlantıyı Kaydet</button>
+          <button onclick="syncFromCloud()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-xs font-semibold">Buluttan Çek</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg z-50"></div>
+
+  <script>
+    const STORAGE_KEY = "demirbas_envanter_v1";
+    const CLOUD_KEY = "demirbas_cloud_v1";
+    let assets = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let cloudConfig = JSON.parse(localStorage.getItem(CLOUD_KEY) || "null");
+    let html5QrCode = null;
+    let isScanning = false;
+
+    document.addEventListener("DOMContentLoaded", () => {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+      updateSyncBadge();
+      if (cloudConfig?.url && cloudConfig?.key) syncFromCloud(true);
+      renderAssets();
+    });
+
+    let scanBuffer = "";
+    let lastKeyTime = 0;
+    document.addEventListener("keydown", (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const now = Date.now();
+      if (now - lastKeyTime > 100) scanBuffer = "";
+      lastKeyTime = now;
+      if (e.key === "Enter" && scanBuffer.length >= 3) {
+        e.preventDefault();
+        const code = scanBuffer.trim();
+        scanBuffer = "";
+        handleBarcodeScanned(code);
+      } else if (e.key.length === 1) {
+        scanBuffer += e.key;
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 3000);
+    }
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine"; osc.frequency.value = 1000; gain.gain.value = 0.12;
+        osc.connect(gain); gain.connect(ctx.destination); osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 120);
+      } catch {}
+    }
+
+    function persistLocal() { localStorage.setItem(STORAGE_KEY, JSON.stringify(assets)); }
+
+    function processQuickBarcode() {
+      const input = document.getElementById("quickBarcodeInput");
+      const code = input.value.trim();
+      if (!code) return showToast("Lütfen bir barkod numarası girin.");
+      input.value = "";
+      handleBarcodeScanned(code);
+    }
+
+    function handleBarcodeScanned(code) {
+      playBeep();
+      const existing = assets.find(a => a.barcode.toLowerCase() === code.toLowerCase());
+      if (existing) {
+        showToast(`Demirbaş bulundu: ${existing.name}`);
+        openAssetModal(existing.id);
+      } else {
+        showToast(`Yeni barkod (${code}) - Kayıt formu açıldı`);
+        openAssetModal(null, code);
+      }
+    }
+
+    async function openScannerModal() {
+      document.getElementById("scannerModal").classList.remove("hidden");
+      const errEl = document.getElementById("scannerError");
+      errEl.classList.add("hidden");
+      try {
+        if (!html5QrCode) html5QrCode = new Html5Qrcode("reader");
+        isScanning = true;
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 250, height: 160 } },
+          async (decodedText) => {
+            await closeScannerModal();
+            handleBarcodeScanned(decodedText.trim());
+          },
+          () => {}
+        );
+      } catch {
+        isScanning = false;
+        errEl.textContent = "Kamera açılamadı. Kamera izni verin veya fotoğraftan okumayı kullanın.";
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    async function closeScannerModal() {
+      if (html5QrCode && isScanning) {
+        try { await html5QrCode.stop(); html5QrCode.clear(); } catch {}
+        isScanning = false;
+      }
+      document.getElementById("scannerModal").classList.add("hidden");
+    }
+
+    async function scanFromFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const fileScanner = new Html5Qrcode("file-scan-temp", false);
+        const result = await fileScanner.scanFile(file, false);
+        await closeScannerModal();
+        handleBarcodeScanned(result.trim());
+      } catch {
+        const errEl = document.getElementById("scannerError");
+        errEl.textContent = "Fotoğrafta barkod veya QR kod bulunamadı.";
+        errEl.classList.remove("hidden");
+      } finally { event.target.value = ""; }
+    }
+
+    function openAssetModal(id = null, prefillBarcode = "") {
+      document.getElementById("assetForm").reset();
+      document.getElementById("editAssetId").value = id || "";
+      if (id) {
+        const item = assets.find(a => a.id === id);
+        if (!item) return;
+        document.getElementById("assetModalTitle").textContent = "Demirbaş Kartını Düzenle";
+        document.getElementById("fBarcode").value = item.barcode;
+        document.getElementById("fName").value = item.name;
+        document.getElementById("fCategory").value = item.category;
+        document.getElementById("fSerial").value = item.serial || "";
+        document.getElementById("fAssigned").value = item.assigned || "";
+        document.getElementById("fLocation").value = item.location || "";
+        document.getElementById("fStatus").value = item.status;
+        document.getElementById("fDate").value = item.date || "";
+        document.getElementById("fPrice").value = item.price || "";
+        document.getElementById("fNotes").value = item.notes || "";
+      } else {
+        document.getElementById("assetModalTitle").textContent = "Yeni Demirbaş Ekle";
+        document.getElementById("fBarcode").value = prefillBarcode;
+        document.getElementById("fDate").value = new Date().toISOString().split("T")[0];
+      }
+      document.getElementById("assetModal").classList.remove("hidden");
+    }
+
+    function closeAssetModal() { document.getElementById("assetModal").classList.add("hidden"); }
+
+    function generateBarcode() {
+      const rand = Math.floor(100000 + Math.random() * 900000);
+      document.getElementById("fBarcode").value = `DMB-${new Date().getFullYear()}-${rand}`;
+    }
+
+    async function saveAsset(e) {
+      e.preventDefault();
+      const id = document.getElementById("editAssetId").value;
+      const barcode = document.getElementById("fBarcode").value.trim();
+      if (assets.find(a => a.barcode.toLowerCase() === barcode.toLowerCase() && a.id !== id)) {
+        return alert("Bu barkod numarası zaten kayıtlı!");
+      }
+      const record = {
+        id: id || crypto.randomUUID(), barcode,
+        name: document.getElementById("fName").value.trim(),
+        category: document.getElementById("fCategory").value,
+        serial: document.getElementById("fSerial").value.trim(),
+        assigned: document.getElementById("fAssigned").value.trim(),
+        location: document.getElementById("fLocation").value.trim(),
+        status: document.getElementById("fStatus").value,
+        date: document.getElementById("fDate").value,
+        price: parseFloat(document.getElementById("fPrice").value) || 0,
+        notes: document.getElementById("fNotes").value.trim(),
+        updated_at: new Date().toISOString()
+      };
+      if (id) { assets[assets.findIndex(a => a.id === id)] = record; showToast("Demirbaş güncellendi."); }
+      else { assets.unshift(record); showToast("Yeni demirbaş eklendi."); }
+      persistLocal(); renderAssets(); closeAssetModal(); await pushRecordToCloud(record);
+    }
+
+    async function deleteAsset(id) {
+      if (!confirm("Bu demirbaşı silmek istediğine emin misin?")) return;
+      assets = assets.filter(a => a.id !== id);
+      persistLocal(); renderAssets(); showToast("Demirbaş silindi."); await deleteRecordFromCloud(id);
+    }
+
+    function statusBadge(status) {
+      const map = { "Aktif": "bg-emerald-100 text-emerald-700", "Arızalı": "bg-rose-100 text-rose-700", "Bakımda": "bg-amber-100 text-amber-700", "Hurda": "bg-slate-200 text-slate-700" };
+      return `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${map[status] || "bg-slate-100 text-slate-700"}">${escapeHtml(status)}</span>`;
+    }
+
+    function renderAssets() {
+      const q = document.getElementById("searchInput").value.toLowerCase().trim();
+      const cat = document.getElementById("categoryFilter").value;
+      const st = document.getElementById("statusFilter").value;
+      const filtered = assets.filter(a => {
+        const matchQ = !q || [a.barcode, a.name, a.assigned, a.location, a.serial].some(v => (v || "").toLowerCase().includes(q));
+        return matchQ && (!cat || a.category === cat) && (!st || a.status === st);
+      });
+
+      document.getElementById("statTotal").textContent = assets.length;
+      document.getElementById("statActive").textContent = assets.filter(a => a.status === "Aktif").length;
+      document.getElementById("statIssue").textContent = assets.filter(a => a.status === "Arızalı" || a.status === "Bakımda").length;
+      document.getElementById("statValue").textContent = assets.reduce((s, a) => s + (Number(a.price) || 0), 0).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " ₺";
+
+      const tbody = document.getElementById("assetTableBody");
+      const cards = document.getElementById("assetCardList");
+      const empty = document.getElementById("emptyState");
+      if (filtered.length === 0) { tbody.innerHTML = ""; cards.innerHTML = ""; empty.classList.remove("hidden"); return; }
+      empty.classList.add("hidden");
+
+      tbody.innerHTML = filtered.map(a => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="py-3 px-3 font-mono text-xs text-slate-600">${escapeHtml(a.barcode)}</td>
+          <td class="py-3 px-3 font-semibold text-slate-800">${escapeHtml(a.name)}${a.serial ? `<div class="text-xs font-normal text-slate-400">SN: ${escapeHtml(a.serial)}</div>` : ""}</td>
+          <td class="py-3 px-3 text-slate-600">${escapeHtml(a.category)}</td>
+          <td class="py-3 px-3 text-slate-700">${escapeHtml(a.assigned || "-")}</td>
+          <td class="py-3 px-3 text-slate-600">${escapeHtml(a.location || "-")}</td>
+          <td class="py-3 px-3">${statusBadge(a.status)}</td>
+          <td class="py-3 px-3 text-right font-medium text-slate-700">${(Number(a.price) || 0).toLocaleString("tr-TR")} ₺</td>
+          <td class="py-3 px-3 text-right space-x-2 whitespace-nowrap">
+            <button onclick="openAssetModal('${a.id}')" class="text-indigo-600 hover:underline font-medium">Düzenle</button>
+            <button onclick="deleteAsset('${a.id}')" class="text-rose-600 hover:underline font-medium">Sil</button>
+          </td>
+        </tr>`).join("");
+
+      cards.innerHTML = filtered.map(a => `
+        <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50/50 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div><p class="font-bold text-slate-800">${escapeHtml(a.name)}</p><p class="font-mono text-xs text-slate-500">${escapeHtml(a.barcode)}</p></div>
+            ${statusBadge(a.status)}
+          </div>
+          <div class="text-xs text-slate-600 grid grid-cols-2 gap-1 pt-1">
+            <span><strong>Kategori:</strong> ${escapeHtml(a.category)}</span>
+            <span><strong>Zimmet:</strong> ${escapeHtml(a.assigned || "-")}</span>
+            <span><strong>Konum:</strong> ${escapeHtml(a.location || "-")}</span>
+            <span><strong>Fiyat:</strong> ${(Number(a.price) || 0).toLocaleString("tr-TR")} ₺</span>
+          </div>
+          <div class="flex justify-end gap-3 pt-2 border-t border-slate-200 text-xs font-semibold">
+            <button onclick="openAssetModal('${a.id}')" class="text-indigo-600">Düzenle</button>
+            <button onclick="deleteAsset('${a.id}')" class="text-rose-600">Sil</button>
+          </div>
+        </div>`).join("");
+    }
+
+    function exportCSV() {
+      if (assets.length === 0) return showToast("Dışa aktarılacak kayıt yok.");
+      const headers = ["Barkod", "Ürün Adı", "Kategori", "Seri No", "Zimmetli Kişi", "Konum", "Durum", "Alış Tarihi", "Fiyat (TL)", "Notlar"];
+      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const rows = assets.map(a => [a.barcode, a.name, a.category, a.serial, a.assigned, a.location, a.status, a.date, a.price, a.notes].map(esc).join(";"));
+      const blob = new Blob(["\uFEFF" + headers.map(esc).join(";") + "\n" + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a"); link.href = url; link.download = `demirbas-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadAppIcon() {
+      const c = document.createElement("canvas");
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#4338ca";
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.fillStyle = "#ffffff";
+      const bars = [[116, 26], [156, 14], [188, 34], [238, 16], [272, 28], [316, 12], [344, 32], [390, 14]];
+      bars.forEach(([x, w]) => ctx.fillRect(x, 146, w, 220));
+      c.toBlob((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = "icon-512.png"; a.click();
+        URL.revokeObjectURL(url);
+        showToast("icon-512.png indirildi!");
+      }, "image/png");
+    }
+
+    function openSettingsModal() {
+      document.getElementById("sbUrl").value = cloudConfig?.url || "";
+      document.getElementById("sbKey").value = cloudConfig?.key || "";
+      document.getElementById("settingsModal").classList.remove("hidden");
+    }
+    function closeSettingsModal() { document.getElementById("settingsModal").classList.add("hidden"); }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(assets, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = `demirbas-yedek-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importJSON(event) {
+      const file = event.target.files?.[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!Array.isArray(data)) throw new Error();
+          assets = data; persistLocal(); renderAssets(); closeSettingsModal(); showToast("Yedek geri yüklendi.");
+        } catch { alert("Geçersiz yedek dosyası!"); }
+      };
+      reader.readAsText(file);
+    }
+
+    function clearAllData() {
+      if (!confirm("Tüm yerel demirbaş kayıtları silinecek! Emin misin?")) return;
+      assets = []; persistLocal(); renderAssets(); closeSettingsModal(); showToast("Tüm kayıtlar temizlendi.");
+    }
+
+    function loadSampleData() {
+      assets = [
+        { id: crypto.randomUUID(), barcode: "8690001000012", name: "Dell Latitude 5540 Laptop", category: "Bilgisayar & BT", serial: "DL-99482", assigned: "Ahmet Yılmaz", location: "Yazılım Odası", status: "Aktif", date: "2026-01-15", price: 42500, notes: "Çantası ile teslim edildi." },
+        { id: crypto.randomUUID(), barcode: "DMB-2026-104822", name: "Herman Miller Çalışma Koltuğu", category: "Ofis Mobilyası", serial: "", assigned: "Ayşe Kaya", location: "Yönetim Katı", status: "Aktif", date: "2025-11-10", price: 18900, notes: "" }
+      ];
+      persistLocal(); renderAssets(); showToast("Örnek veriler yüklendi.");
+    }
+
+    function updateSyncBadge() {
+      document.getElementById("syncBadge").textContent = (cloudConfig?.url && cloudConfig?.key) ? "Bulut Senkronizasyonu Aktif" : "Yerel Depolama Aktif";
+    }
+
+    function saveCloudConfig() {
+      const url = document.getElementById("sbUrl").value.trim().replace(/\/$/, "");
+      const key = document.getElementById("sbKey").value.trim();
+      if (!url || !key) { localStorage.removeItem(CLOUD_KEY); cloudConfig = null; updateSyncBadge(); return showToast("Bulut bağlantısı kaldırıldı."); }
+      cloudConfig = { url, key }; localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudConfig)); updateSyncBadge(); showToast("Bulut ayarları kaydedildi.");
+    }
+
+    async function syncFromCloud(silent = false) {
+      if (!cloudConfig?.url || !cloudConfig?.key) return;
+      try {
+        const res = await fetch(`${cloudConfig.url}/rest/v1/assets?select=*&order=updated_at.desc`, { headers: { apikey: cloudConfig.key, Authorization: `Bearer ${cloudConfig.key}` } });
+        if (!res.ok) throw new Error();
+        assets = await res.json(); persistLocal(); renderAssets();
+        if (!silent) showToast("Veriler buluttan güncellendi.");
+      } catch { if (!silent) alert("Bulut bağlantısı başarısız."); }
+    }
+
+    async function pushRecordToCloud(record) {
+      if (!cloudConfig?.url || !cloudConfig?.key) return;
+      try {
+        await fetch(`${cloudConfig.url}/rest/v1/assets`, {
+          method: "POST",
+          headers: { apikey: cloudConfig.key, Authorization: `Bearer ${cloudConfig.key}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates" },
+          body: JSON.stringify(record)
+        });
+      } catch {}
+    }
+
+    async function deleteRecordFromCloud(id) {
+      if (!cloudConfig?.url || !cloudConfig?.key) return;
+      try { await fetch(`${cloudConfig.url}/rest/v1/assets?id=eq.${encodeURIComponent(id)}`, { method: "DELETE", headers: { apikey: cloudConfig.key, Authorization: `Bearer ${cloudConfig.key}` } }); } catch {}
+    }
+  </script>
+</body>
+</html><!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#4338ca" />
+  <title>Demirbaş & Envanter Takip Sistemi</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-512.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    #reader video { border-radius: 0.75rem; object-fit: cover; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-20 md:pb-8">
+
+  <!-- Üst Menü -->
+  <header class="bg-indigo-700 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="bg-white/15 p-2 rounded-lg">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8h1v8H7V8zm3 0h1v8h-1V8zm3 0h2v8h-2V8zm4 0h1v8h-1V8z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold leading-tight">Demirbaş Takip</h1>
+          <p id="syncBadge" class="text-xs text-indigo-200">Yerel Depolama Aktif</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="openScannerModal()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shadow transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          Barkod Tara
+        </button>
+        <button onclick="openAssetModal()" class="bg-white text-indigo-700 hover:bg-indigo-50 px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shadow transition">
+          <span>+ Yeni Ekle</span>
+        </button>
+        <button onclick="exportCSV()" class="bg-indigo-600 hover:bg-indigo-500 border border-indigo-400/40 px-3 py-2 rounded-lg text-sm font-medium transition">
+          Excel
+        </button>
+        <button onclick="openSettingsModal()" class="bg-indigo-800 hover:bg-indigo-900 px-3 py-2 rounded-lg text-sm font-medium transition">
+          Ayarlar
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Hızlı Barkod Sorgulama / USB Okuyucu Barı -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+      <div class="flex flex-col md:flex-row gap-3 items-stretch md:items-center">
+        <div class="flex-1 relative">
+          <input id="quickBarcodeInput" type="text" placeholder="Barkod numarası yazıp Enter'a basın veya okuyucuyla okutun..."
+            class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm"
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); processQuickBarcode(); }">
+          <svg class="w-5 h-5 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+        </div>
+        <button onclick="processQuickBarcode()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition">
+          Sorgula / Ekle
+        </button>
+      </div>
+    </section>
+
+    <!-- Özet Kartları -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-slate-500 uppercase">Toplam Demirbaş</p>
+        <p id="statTotal" class="text-2xl font-bold text-slate-800 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-emerald-600 uppercase">Aktif / Sağlam</p>
+        <p id="statActive" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-amber-600 uppercase">Arızalı / Bakımda</p>
+        <p id="statIssue" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-indigo-600 uppercase">Toplam Değer</p>
+        <p id="statValue" class="text-2xl font-bold text-indigo-700 mt-1">0 ₺</p>
+      </div>
+    </section>
+
+    <!-- Arama ve Filtreleme -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <input id="searchInput" type="text" oninput="renderAssets()" placeholder="Ara (Barkod, ürün, zimmet, konum, seri no)..."
+          class="md:col-span-2 px-3.5 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+        <select id="categoryFilter" onchange="renderAssets()" class="px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+          <option value="">Tüm Kategoriler</option>
+          <option>Bilgisayar & BT</option>
+          <option>Ofis Mobilyası</option>
+          <option>Elektronik</option>
+          <option>Makine & Ekipman</option>
+          <option>Araç</option>
+          <option>Diğer</option>
+        </select>
+        <select id="statusFilter" onchange="renderAssets()" class="px-3.5 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+          <option value="">Tüm Durumlar</option>
+          <option>Aktif</option>
+          <option>Arızalı</option>
+          <option>Bakımda</option>
+          <option>Hurda</option>
+        </select>
+      </div>
+
+      <!-- Masaüstü Tablo -->
+      <div class="hidden md:block overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase bg-slate-50">
+              <th class="py-3 px-3">Barkod</th>
+              <th class="py-3 px-3">Ürün / Demirbaş</th>
+              <th class="py-3 px-3">Kategori</th>
+              <th class="py-3 px-3">Zimmetli Kişi</th>
+              <th class="py-3 px-3">Konum</th>
+              <th class="py-3 px-3">Durum</th>
+              <th class="py-3 px-3 text-right">Fiyat</th>
+              <th class="py-3 px-3 text-right">İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="assetTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+        </table>
+      </div>
+
+      <!-- Mobil Kart Listesi -->
+      <div id="assetCardList" class="md:hidden space-y-3"></div>
+
+      <!-- Boş Durum -->
+      <div id="emptyState" class="hidden text-center py-12 text-slate-500">
+        <p class="text-base font-medium">Henüz kayıtlı demirbaş bulunamadı.</p>
+        <p class="text-sm mt-1">Barkod taratarak veya "Yeni Ekle" butonunu kullanarak ilk kaydı oluşturabilirsin.</p>
+        <button onclick="loadSampleData()" class="mt-4 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-md font-medium">
+          Test İçin Örnek Veri Yükle
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobil Alt Hızlı Tarama Butonu -->
+  <div class="md:hidden fixed bottom-4 right-4 z-30">
+    <button onclick="openScannerModal()" class="bg-emerald-500 hover:bg-emerald-600 text-white p-4 rounded-full shadow-xl flex items-center justify-center">
+      <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+    </button>
+  </div>
+
+  <!-- MODAL 1: Barkod Tarayıcı -->
+  <div id="scannerModal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-slate-800">Barkod / QR Tarat</h2>
+        <button onclick="closeScannerModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+      <div id="reader" class="w-full bg-slate-900 rounded-xl overflow-hidden min-h-[240px] flex items-center justify-center text-slate-400 text-sm">
+        Kamera başlatılıyor...
+      </div>
+      <p id="scannerError" class="hidden text-xs text-rose-600 bg-rose-50 p-2.5 rounded-lg"></p>
+      <div class="border-t pt-3 flex flex-col gap-2">
+        <label class="w-full cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-700 text-center py-2.5 px-4 rounded-lg text-sm font-medium transition">
+          Fotoğraftan / Galeriden Barkod Oku
+          <input type="file" accept="image/*" class="hidden" onchange="scanFromFile(event)">
+        </label>
+        <div id="file-scan-temp" class="hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Demirbaş Ekle / Düzenle -->
+  <div id="assetModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 my-8 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-3 mb-4">
+        <h2 id="assetModalTitle" class="text-lg font-bold text-slate-800">Yeni Demirbaş Ekle</h2>
+        <button onclick="closeAssetModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+      <form id="assetForm" onsubmit="saveAsset(event)" class="space-y-4">
+        <input type="hidden" id="editAssetId">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Barkod Numarası *</label>
+            <div class="flex gap-2">
+              <input id="fBarcode" required type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Örn: 8691234567890">
+              <button type="button" onclick="generateBarcode()" class="bg-slate-100 hover:bg-slate-200 px-2.5 rounded-lg text-xs font-medium text-slate-700 shrink-0">Üret</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Demirbaş / Ürün Adı *</label>
+            <input id="fName" required type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Örn: Dell Latitude 5540 Laptop">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
+            <select id="fCategory" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+              <option>Bilgisayar & BT</option>
+              <option>Ofis Mobilyası</option>
+              <option>Elektronik</option>
+              <option>Makine & Ekipman</option>
+              <option>Araç</option>
+              <option>Diğer</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Seri Numarası</label>
+            <input id="fSerial" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Opsiyonel">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Zimmetli Kişi / Departman</label>
+            <input id="fAssigned" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Örn: Ahmet Yılmaz">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Konum (Oda / Şube)</label>
+            <input id="fLocation" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Örn: 2. Kat">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Durum</label>
+            <select id="fStatus" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white outline-none">
+              <option value="Aktif">Aktif</option>
+              <option value="Arızalı">Arızalı</option>
+              <option value="Bakımda">Bakımda</option>
+              <option value="Hurda">Hurda</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Alış Tarihi</label>
+            <input id="fDate" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Alış Fiyatı (₺)</label>
+            <input id="fPrice" type="number" step="0.01" min="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="0.00">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Notlar</label>
+            <textarea id="fNotes" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none" placeholder="Garanti durumu, aksesuarlar vb."></textarea>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="closeAssetModal()" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100">İptal</button>
+          <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-lg text-sm font-semibold shadow">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Ayarlar -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h2 class="text-lg font-bold text-slate-800">Yedekleme, İkon & Bulut</h2>
+        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+
+      <div class="space-y-2">
+        <h3 class="text-sm font-semibold text-slate-700">APK İçin Uygulama İkonu</h3>
+        <p class="text-xs text-slate-500">PWABuilder ile APK oluşturmak için 512x512 ikon dosyasını indirip GitHub deposuna yükleyebilirsin.</p>
+        <button onclick="downloadAppIcon()" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 px-3.5 py-2 rounded-lg text-xs font-semibold">
+          512x512 Uygulama İkonu İndir (icon-512.png)
+        </button>
+      </div>
+
+      <div class="border-t pt-4 space-y-2">
+        <h3 class="text-sm font-semibold text-slate-700">Veri Yedekleme (JSON)</h3>
+        <div class="flex gap-2 flex-wrap">
+          <button onclick="exportJSON()" class="bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-semibold">Yedeği İndir (.json)</button>
+          <label class="cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-800 px-3.5 py-2 rounded-lg text-xs font-semibold">
+            Yedekten Geri Yükle
+            <input type="file" accept=".json" class="hidden" onchange="importJSON(event)">
+          </label>
+          <button onclick="clearAllData()" class="bg-rose-50 hover:bg-rose-100 text-rose-600 px-3.5 py-2 rounded-lg text-xs font-semibold ml-auto">Tümünü Sil</button>
+        </div>
+      </div>
+
+      <div class="border-t pt-4 space-y-3">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-700">Bulut Senkronizasyonu (Opsiyonel - Supabase)</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Birden fazla cihazın aynı veriyi paylaşması için Supabase bilgilerini girebilirsin.</p>
+        </div>
+        <input id="sbUrl" type="text" placeholder="Supabase Project URL" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none">
+        <input id="sbKey" type="password" placeholder="Supabase Anon Public Key" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none">
+        <div class="flex gap-2">
+          <button onclick="saveCloudConfig()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-semibold">Bağlantıyı Kaydet</button>
+          <button onclick="syncFromCloud()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-xs font-semibold">Buluttan Çek</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg z-50"></div>
+
+  <script>
+    const STORAGE_KEY = "demirbas_envanter_v1";
+    const CLOUD_KEY = "demirbas_cloud_v1";
+    let assets = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let cloudConfig = JSON.parse(localStorage.getItem(CLOUD_KEY) || "null");
+    let html5QrCode = null;
+    let isScanning = false;
+
+    document.addEventListener("DOMContentLoaded", () => {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+      updateSyncBadge();
+      if (cloudConfig?.url && cloudConfig?.key) syncFromCloud(true);
+      renderAssets();
+    });
+
+    let scanBuffer = "";
+    let lastKeyTime = 0;
+    document.addEventListener("keydown", (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const now = Date.now();
+      if (now - lastKeyTime > 100) scanBuffer = "";
+      lastKeyTime = now;
+      if (e.key === "Enter" && scanBuffer.length >= 3) {
+        e.preventDefault();
+        const code = scanBuffer.trim();
+        scanBuffer = "";
+        handleBarcodeScanned(code);
+      } else if (e.key.length === 1) {
+        scanBuffer += e.key;
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 3000);
+    }
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine"; osc.frequency.value = 1000; gain.gain.value = 0.12;
+        osc.connect(gain); gain.connect(ctx.destination); osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 120);
+      } catch {}
+    }
+
+    function persistLocal() { localStorage.setItem(STORAGE_KEY, JSON.stringify(assets)); }
+
+    function processQuickBarcode() {
+      const input = document.getElementById("quickBarcodeInput");
+      const code = input.value.trim();
+      if (!code) return showToast("Lütfen bir barkod numarası girin.");
+      input.value = "";
+      handleBarcodeScanned(code);
+    }
+
+    function handleBarcodeScanned(code) {
+      playBeep();
+      const existing = assets.find(a => a.barcode.toLowerCase() === code.toLowerCase());
+      if (existing) {
+        showToast(`Demirbaş bulundu: ${existing.name}`);
+        openAssetModal(existing.id);
+      } else {
+        showToast(`Yeni barkod (${code}) - Kayıt formu açıldı`);
+        openAssetModal(null, code);
+      }
+    }
+
+    async function openScannerModal() {
+      document.getElementById("scannerModal").classList.remove("hidden");
+      const errEl = document.getElementById("scannerError");
+      errEl.classList.add("hidden");
+      try {
+        if (!html5QrCode) html5QrCode = new Html5Qrcode("reader");
+        isScanning = true;
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 250, height: 160 } },
+          async (decodedText) => {
+            await closeScannerModal();
+            handleBarcodeScanned(decodedText.trim());
+          },
+          () => {}
+        );
+      } catch {
+        isScanning = false;
+        errEl.textContent = "Kamera açılamadı. Kamera izni verin veya fotoğraftan okumayı kullanın.";
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    async function closeScannerModal() {
+      if (html5QrCode && isScanning) {
+        try { await html5QrCode.stop(); html5QrCode.clear(); } catch {}
+        isScanning = false;
+      }
+      document.getElementById("scannerModal").classList.add("hidden");
+    }
+
+    async function scanFromFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const fileScanner = new Html5Qrcode("file-scan-temp", false);
+        const result = await fileScanner.scanFile(file, false);
+        await closeScannerModal();
+        handleBarcodeScanned(result.trim());
+      } catch {
+        const errEl = document.getElementById("scannerError");
+        errEl.textContent = "Fotoğrafta barkod veya QR kod bulunamadı.";
+        errEl.classList.remove("hidden");
+      } finally { event.target.value = ""; }
+    }
+
+    function openAssetModal(id = null, prefillBarcode = "") {
+      document.getElementById("assetForm").reset();
+      document.getElementById("editAssetId").value = id || "";
+      if (id) {
+        const item = assets.find(a => a.id === id);
+        if (!item) return;
+        document.getElementById("assetModalTitle").textContent = "Demirbaş Kartını Düzenle";
+        document.getElementById("fBarcode").value = item.barcode;
+        document.getElementById("fName").value = item.name;
+        document.getElementById("fCategory").value = item.category;
+        document.getElementById("fSerial").value = item.serial || "";
+        document.getElementById("fAssigned").value = item.assigned || "";
+        document.getElementById("fLocation").value = item.location || "";
+        document.getElementById("fStatus").value = item.status;
+        document.getElementById("fDate").value = item.date || "";
+        document.getElementById("fPrice").value = item.price || "";
+        document.getElementById("fNotes").value = item.notes || "";
+      } else {
+        document.getElementById("assetModalTitle").textContent = "Yeni Demirbaş Ekle";
+        document.getElementById("fBarcode").value = prefillBarcode;
+        document.getElementById("fDate").value = new Date().toISOString().split("T")[0];
+      }
+      document.getElementById("assetModal").classList.remove("hidden");
+    }
+
+    function closeAssetModal() { document.getElementById("assetModal").classList.add("hidden"); }
+
+    function generateBarcode() {
+      const rand = Math.floor(100000 + Math.random() * 900000);
+      document.getElementById("fBarcode").value = `DMB-${new Date().getFullYear()}-${rand}`;
+    }
+
+    async function saveAsset(e) {
+      e.preventDefault();
+      const id = document.getElementById("editAssetId").value;
+      const barcode = document.getElementById("fBarcode").value.trim();
+      if (assets.find(a => a.barcode.toLowerCase() === barcode.toLowerCase() && a.id !== id)) {
+        return alert("Bu barkod numarası zaten kayıtlı!");
+      }
+      const record = {
+        id: id || crypto.randomUUID(), barcode,
+        name: document.getElementById("fName").value.trim(),
+        category: document.getElementById("fCategory").value,
+        serial: document.getElementById("fSerial").value.trim(),
+        assigned: document.getElementById("fAssigned").value.trim(),
+        location: document.getElementById("fLocation").value.trim(),
+        status: document.getElementById("fStatus").value,
+        date: document.getElementById("fDate").value,
+        price: parseFloat(document.getElementById("fPrice").value) || 0,
+        notes: document.getElementById("fNotes").value.trim(),
+        updated_at: new Date().toISOString()
+      };
+      if (id) { assets[assets.findIndex(a => a.id === id)] = record; showToast("Demirbaş güncellendi."); }
+      else { assets.unshift(record); showToast("Yeni demirbaş eklendi."); }
+      persistLocal(); renderAssets(); closeAssetModal(); await pushRecordToCloud(record);
+    }
+
+    async function deleteAsset(id) {
+      if (!confirm("Bu demirbaşı silmek istediğine emin misin?")) return;
+      assets = assets.filter(a => a.id !== id);
+      persistLocal(); renderAssets(); showToast("Demirbaş silindi."); await deleteRecordFromCloud(id);
+    }
+
+    function statusBadge(status) {
+      const map = { "Aktif": "bg-emerald-100 text-emerald-700", "Arızalı": "bg-rose-100 text-rose-700", "Bakımda": "bg-amber-100 text-amber-700", "Hurda": "bg-slate-200 text-slate-700" };
+      return `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${map[status] || "bg-slate-100 text-slate-700"}">${escapeHtml(status)}</span>`;
+    }
+
+    function renderAssets() {
+      const q = document.getElementById("searchInput").value.toLowerCase().trim();
+      const cat = document.getElementById("categoryFilter").value;
+      const st = document.getElementById("statusFilter").value;
+      const filtered = assets.filter(a => {
+        const matchQ = !q || [a.barcode, a.name, a.assigned, a.location, a.serial].some(v => (v || "").toLowerCase().includes(q));
+        return matchQ && (!cat || a.category === cat) && (!st || a.status === st);
+      });
+
+      document.getElementById("statTotal").textContent = assets.length;
+      document.getElementById("statActive").textContent = assets.filter(a => a.status === "Aktif").length;
+      document.getElementById("statIssue").textContent = assets.filter(a => a.status === "Arızalı" || a.status === "Bakımda").length;
+      document.getElementById("statValue").textContent = assets.reduce((s, a) => s + (Number(a.price) || 0), 0).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " ₺";
+
+      const tbody = document.getElementById("assetTableBody");
+      const cards = document.getElementById("assetCardList");
+      const empty = document.getElementById("emptyState");
+      if (filtered.length === 0) { tbody.innerHTML = ""; cards.innerHTML = ""; empty.classList.remove("hidden"); return; }
+      empty.classList.add("hidden");
+
+      tbody.innerHTML = filtered.map(a => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="py-3 px-3 font-mono text-xs text-slate-600">${escapeHtml(a.barcode)}</td>
+          <td class="py-3 px-3 font-semibold text-slate-800">${escapeHtml(a.name)}${a.serial ? `<div class="text-xs font-normal text-slate-400">SN: ${escapeHtml(a.serial)}</div>` : ""}</td>
+          <td class="py-3 px-3 text-slate-600">${escapeHtml(a.category)}</td>
+          <td class="py-3 px-3 text-slate-700">${escapeHtml(a.assigned || "-")}</td>
+          <td class="py-3 px-3 text-slate-600">${escapeHtml(a.location || "-")}</td>
+          <td class="py-3 px-3">${statusBadge(a.status)}</td>
+          <td class="py-3 px-3 text-right font-medium text-slate-700">${(Number(a.price) || 0).toLocaleString("tr-TR")} ₺</td>
+          <td class="py-3 px-3 text-right space-x-2 whitespace-nowrap">
+            <button onclick="openAssetModal('${a.id}')" class="text-indigo-600 hover:underline font-medium">Düzenle</button>
+            <button onclick="deleteAsset('${a.id}')" class="text-rose-600 hover:underline font-medium">Sil</button>
+          </td>
+        </tr>`).join("");
+
+      cards.innerHTML = filtered.map(a => `
+        <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50/50 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div><p class="font-bold text-slate-800">${escapeHtml(a.name)}</p><p class="font-mono text-xs text-slate-500">${escapeHtml(a.barcode)}</p></div>
+            ${statusBadge(a.status)}
+          </div>
+          <div class="text-xs text-slate-600 grid grid-cols-2 gap-1 pt-1">
+            <span><strong>Kategori:</strong> ${escapeHtml(a.category)}</span>
+            <span><strong>Zimmet:</strong> ${escapeHtml(a.assigned || "-")}</span>
+            <span><strong>Konum:</strong> ${escapeHtml(a.location || "-")}</span>
+            <span><strong>Fiyat:</strong> ${(Number(a.price) || 0).toLocaleString("tr-TR")} ₺</span>
+          </div>
+          <div class="flex justify-end gap-3 pt-2 border-t border-slate-200 text-xs font-semibold">
+            <button onclick="openAssetModal('${a.id}')" class="text-indigo-600">Düzenle</button>
+            <button onclick="deleteAsset('${a.id}')" class="text-rose-600">Sil</button>
+          </div>
+        </div>`).join("");
+    }
+
+    function exportCSV() {
+      if (assets.length === 0) return showToast("Dışa aktarılacak kayıt yok.");
+      const headers = ["Barkod", "Ürün Adı", "Kategori", "Seri No", "Zimmetli Kişi", "Konum", "Durum", "Alış Tarihi", "Fiyat (TL)", "Notlar"];
+      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const rows = assets.map(a => [a.barcode, a.name, a.category, a.serial, a.assigned, a.location, a.status, a.date, a.price, a.notes].map(esc).join(";"));
+      const blob = new Blob(["\uFEFF" + headers.map(esc).join(";") + "\n" + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a"); link.href = url; link.download = `demirbas-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadAppIcon() {
+      const c = document.createElement("canvas");
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#4338ca";
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.fillStyle = "#ffffff";
+      const bars = [[116, 26], [156, 14], [188, 34], [238, 16], [272, 28], [316, 12], [344, 32], [390, 14]];
+      bars.forEach(([x, w]) => ctx.fillRect(x, 146, w, 220));
+      c.toBlob((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = "icon-512.png"; a.click();
+        URL.revokeObjectURL(url);
+        showToast("icon-512.png indirildi!");
+      }, "image/png");
+    }
+
+    function openSettingsModal() {
+      document.getElementById("sbUrl").value = cloudConfig?.url || "";
+      document.getElementById("sbKey").value = cloudConfig?.key || "";
+      document.getElementById("settingsModal").classList.remove("hidden");
+    }
+    function closeSettingsModal() { document.getElementById("settingsModal").classList.add("hidden"); }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(assets, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = `demirbas-yedek-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importJSON(event) {
+      const file = event.target.files?.[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!Array.isArray(data)) throw new Error();
+          assets = data; persistLocal(); renderAssets(); closeSettingsModal(); showToast("Yedek geri yüklendi.");
+        } catch { alert("Geçersiz yedek dosyası!"); }
+      };
+      reader.readAsText(file);
+    }
+
+    function clearAllData() {
+      if (!confirm("Tüm yerel demirbaş kayıtları silinecek! Emin misin?")) return;
+      assets = []; persistLocal(); renderAssets(); closeSettingsModal(); showToast("Tüm kayıtlar temizlendi.");
+    }
+
+    function loadSampleData() {
+      assets = [
+        { id: crypto.randomUUID(), barcode: "8690001000012", name: "Dell Latitude 5540 Laptop", category: "Bilgisayar & BT", serial: "DL-99482", assigned: "Ahmet Yılmaz", location: "Yazılım Odası", status: "Aktif", date: "2026-01-15", price: 42500, notes: "Çantası ile teslim edildi." },
+        { id: crypto.randomUUID(), barcode: "DMB-2026-104822", name: "Herman Miller Çalışma Koltuğu", category: "Ofis Mobilyası", serial: "", assigned: "Ayşe Kaya", location: "Yönetim Katı", status: "Aktif", date: "2025-11-10", price: 18900, notes: "" }
+      ];
+      persistLocal(); renderAssets(); showToast("Örnek veriler yüklendi.");
+    }
+
+    function updateSyncBadge() {
+      document.getElementById("syncBadge").textContent = (cloudConfig?.url && cloudConfig?.key) ? "Bulut Senkronizasyonu Aktif" : "Yerel Depolama Aktif";
+    }
+
+    function saveCloudConfig() {
+      const url = document.getElementById("sbUrl").value.trim().replace(/\/$/, "");
+      const key = document.getElementById("sbKey").value.trim();
+      if (!url || !key) { localStorage.removeItem(CLOUD_KEY); cloudConfig = null; updateSyncBadge(); return showToast("Bulut bağlantısı kaldırıldı."); }
+      cloudConfig = { url, key }; localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudConfig)); updateSyncBadge(); showToast("Bulut ayarları kaydedildi.");
+    }
+
+    async function syncFromCloud(silent = false) {⅝
+      if (!cloudConfig?.url || !cloudConfig?.key) return;
+      try {
+        const res = await fetch(`${cloudConfig.url}/rest/v1/assets?select=*&order=updated_at.desc`, { headers: { apikey: cloudConfig.key, Authorization: `Bearer ${cloudConfig.key}` } });
+        if (!res.ok) throw new Error();
+        assets = await res.json(); persistLocal(); renderAssets();
+        if (!silent) showToast("Veriler buluttan güncellendi.");
+      } catch { if (!silent) alert("Bulut bağlantısı başarısız."); }
+    }
+
+    async function pushRecordToCloud(record) {
+      if (!cloudConfig?.url || !cloudConfig?.key) return;
+      try {
+        await fetch(`${cloudConfig.url}/rest/v1/assets`, {
+          method: "POST",
+          headers: { apikey: cloudConfig.key, Authorization: `Bearer ${cloudConfig.key}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates" },
+          body: JSON.stringify(record)
+        });
+      } catch {}
+    }
+
+    async function deleteRecordFromCloud(id) {
+      if (!cloudConfig?.url || !cloudConfig?.key) return;
+      try { await fetch(`${cloudConfig.url}/rest/v1/assets?id=eq.${encodeURIComponent(id)}`, { method: "DELETE", headers: { apikey: cloudConfig.key, Authorization: `Bearer ${cloudConfig.key}` } }); } catch {}
+    }
+  </script>
+</body>
+</html> async function syncFromCloud(silent = false) {
+      if (!cloudConfig?.url || !cloudConfig?.key) return;
+      try {
+        const res = await fetch(`${cloudConfig.url}/rest/v1/assets?select=*&order=updated_at.desc`, { headers: { apikey: cloudConfig.key, Authorization: `Bearer ${cloudConfig.key}` } });
+        if (!res.ok) throw new Error();
+        assets = await res.json(); persistLocal(); renderAssets();
+        if (!silent) showToast("Veriler buluttan güncellendi.");
+      } catch { if (!silent) alert("Bulut bağlantısı başarısız."); }
+    }
+
+    async function pushRecordToCloud(record) {
+      if (!cloudConfig?.url || !cloudConfig?.key) return;
+      try {
+        await fetch(`${cloudConfig.url}/rest/v1/assets`, {
+          method: "POST",
+          headers: { apikey: cloudConfig.key, Authorization: `Bearer ${cloudConfig.key}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates" },
+          body: JSON.stringify(record)
+        });
+      } catch {}
+    }
+
+    async function deleteRecordFromCloud(id) {
+      if (!cloudConfig?.url || !cloudConfig?.key) return;
+      try { await fetch(`${cloudConfig.url}/rest/v1/assets?id=eq.${encodeURIComponent(id)}`, { method: "DELETE", headers: { apikey: cloudConfig.key, Authorization: `Bearer ${cloudConfig.key}` } }); } catch {}
+    }
+  </script>
+</body>
+</html>        const res = await fetch(`${cloudConfig.url}/rest/v1/assets?select=*&order=updated_at.desc`, { headers: { apikey: cloudConfig.key, Authorization: `Bearer ${cloudConfig.key}` } });
+        if (!res.ok) throw new Error();
+        assets = await res.json(); persistLocal(); renderAssets();
+        if (!silent) showToast("Veriler buluttan güncellendi.");
+      } catch { if (!silent) alert("Bulut bağlantısı başarısız."); }
+    }
+
+    async function pushRecordToCloud(record) {
+      if (!cloudConfig?.url || !cloudConfig?.key) return;
+      try {
+        await fetch(`${cloudConfig.url}/rest/v1/assets`, {
+          method: "POST",
+          headers: { apikey: cloudConfig.key, Authorization: `Bearer ${cloudConfig.key}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates" },
+          body: JSON.stringify(record)
+        });
+      } catch {}
+    }
+
+    async function deleteRecordFromCloud(id) {
+      if (!cloudConfig?.url || !cloudConfig?.key) return;
+      try { await fetch(`${cloudConfig.url}/rest/v1/assets?id=eq.${encodeURIComponent(id)}`, { method: "DELETE", headers: { apikey: cloudConfig.key, Authorization: `Bearer ${cloudConfig.key}` } }); } catch {}
+    }
+  </script>
+</body>
+</html>
